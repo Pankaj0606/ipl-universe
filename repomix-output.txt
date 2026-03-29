@@ -1,0 +1,3982 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+================================================================
+File Summary
+================================================================
+
+Purpose:
+--------
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+
+File Format:
+------------
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Multiple file entries, each consisting of:
+  a. A separator line (================)
+  b. The file path (File: path/to/file)
+  c. Another separator line
+  d. The full contents of the file
+  e. A blank line
+
+Usage Guidelines:
+-----------------
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+
+Notes:
+------
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+
+Additional Info:
+----------------
+
+================================================================
+Directory Structure
+================================================================
+src/
+  app/
+    auction/
+      page.tsx
+    hall-of-fame/
+      page.tsx
+    head-to-head/
+      page.tsx
+    nrr-calculator/
+      page.tsx
+    players/
+      page.tsx
+    schedule/
+      page.tsx
+    standings/
+      page.tsx
+    teams/
+      page.tsx
+    venues/
+      page.tsx
+    globals.css
+    layout.tsx
+    page.tsx
+  components/
+    venues/
+      VenueMap.tsx
+      VenueMapWrapper.tsx
+    Footer.tsx
+    Navbar.tsx
+  data/
+    historical.ts
+    teams.ts
+    venues.ts
+  lib/
+    cricketdata.ts
+    utils.ts
+  types/
+    index.ts
+next-env.d.ts
+package.json
+postcss.config.mjs
+README.md
+tailwind.config.ts
+tsconfig.json
+
+================================================================
+Files
+================================================================
+
+================
+File: src/app/auction/page.tsx
+================
+"use client";
+import { useState, useMemo } from "react";
+import { DollarSign, TrendingUp, Filter, ChevronDown, ChevronUp } from "lucide-react";
+import { IPL_TEAMS } from "@/data/teams";
+import { cn } from "@/lib/utils";
+import {
+  ScatterChart, Scatter, XAxis, YAxis, Tooltip,
+  ResponsiveContainer, Cell, ZAxis, Legend,
+} from "recharts";
+
+// IPL 2026 mega auction top purchases (illustrative)
+const AUCTION_DATA = [
+  { player: "Rishabh Pant",       team: "lsg", role: "Wicket-Keeper", base: 2,    sold: 27,   nationality: "India" },
+  { player: "Shreyas Iyer",       team: "pbks", role: "Batsman",      base: 2,    sold: 26.75, nationality: "India" },
+  { player: "Mitchell Starc",     team: "kkr",  role: "Bowler",       base: 2,    sold: 24.75, nationality: "Australia" },
+  { player: "Heinrich Klaasen",   team: "srh",  role: "Wicket-Keeper",base: 2,    sold: 23,   nationality: "South Africa" },
+  { player: "Virat Kohli",        team: "rcb",  role: "Batsman",      base: 2,    sold: 21,   nationality: "India" },
+  { player: "Pat Cummins",        team: "srh",  role: "Bowler",       base: 2,    sold: 20.5, nationality: "Australia" },
+  { player: "Jasprit Bumrah",     team: "mi",   role: "Bowler",       base: 2,    sold: 18,   nationality: "India" },
+  { player: "Yuzvendra Chahal",   team: "rr",   role: "Bowler",       base: 2,    sold: 18,   nationality: "India" },
+  { player: "Mohammed Siraj",     team: "rcb",  role: "Bowler",       base: 2,    sold: 13,   nationality: "India" },
+  { player: "KL Rahul",           team: "dc",   role: "Wicket-Keeper",base: 2,    sold: 14,   nationality: "India" },
+  { player: "Rohit Sharma",       team: "mi",   role: "Batsman",      base: 2,    sold: 16,   nationality: "India" },
+  { player: "Hardik Pandya",      team: "mi",   role: "All-Rounder",  base: 2,    sold: 15,   nationality: "India" },
+  { player: "Ravindra Jadeja",    team: "csk",  role: "All-Rounder",  base: 2,    sold: 16,   nationality: "India" },
+  { player: "Andre Russell",      team: "kkr",  role: "All-Rounder",  base: 2,    sold: 12,   nationality: "West Indies" },
+  { player: "Jos Buttler",        team: "rr",   role: "Batsman",      base: 2,    sold: 15,   nationality: "England" },
+  { player: "Glenn Maxwell",      team: "rcb",  role: "All-Rounder",  base: 2,    sold: 14,   nationality: "Australia" },
+  { player: "Rashid Khan",        team: "gt",   role: "Bowler",       base: 2,    sold: 18,   nationality: "Afghanistan" },
+  { player: "Sunil Narine",       team: "kkr",  role: "All-Rounder",  base: 2,    sold: 6,    nationality: "West Indies" },
+  { player: "Travis Head",        team: "srh",  role: "Batsman",      base: 2,    sold: 6.8,  nationality: "Australia" },
+  { player: "Axar Patel",         team: "dc",   role: "All-Rounder",  base: 2,    sold: 16.5, nationality: "India" },
+  { player: "Nicholas Pooran",    team: "lsg",  role: "Batsman",      base: 2,    sold: 21,   nationality: "West Indies" },
+  { player: "Shubman Gill",       team: "gt",   role: "Batsman",      base: 2,    sold: 12.5, nationality: "India" },
+  { player: "Ruturaj Gaikwad",    team: "csk",  role: "Batsman",      base: 2,    sold: 6,    nationality: "India" },
+  { player: "Abhishek Sharma",    team: "srh",  role: "All-Rounder",  base: 2,    sold: 14,   nationality: "India" },
+  { player: "Tim David",          team: "mi",   role: "Batsman",      base: 1,    sold: 8.25, nationality: "Singapore" },
+  { player: "Jake Fraser-McGurk", team: "dc",   role: "Batsman",      base: 1,    sold: 9,    nationality: "Australia" },
+  { player: "Arshdeep Singh",     team: "pbks", role: "Bowler",       base: 2,    sold: 18,   nationality: "India" },
+  { player: "Kuldeep Yadav",      team: "dc",   role: "Bowler",       base: 2,    sold: 13.25, nationality: "India" },
+  { player: "Rajat Patidar",      team: "rcb",  role: "Batsman",      base: 2,    sold: 11,   nationality: "India" },
+  { player: "Suryakumar Yadav",   team: "mi",   role: "Batsman",      base: 2,    sold: 8,    nationality: "India" },
+];
+
+type SortKey = "sold" | "player" | "team" | "role";
+
+const ROLE_COLORS: Record<string, string> = {
+  Batsman: "#10b981",
+  Bowler: "#f43f5e",
+  "All-Rounder": "#f59e0b",
+  "Wicket-Keeper": "#a855f7",
+};
+
+function CustomTooltip({ active, payload }: any) {
+  if (!active || !payload?.length) return null;
+  const d = payload[0]?.payload;
+  if (!d) return null;
+  const team = IPL_TEAMS.find((t) => t.id === d.team);
+  return (
+    <div className="bg-ipl-dark-card border border-ipl-dark-border rounded-xl p-3 text-xs shadow-xl">
+      <p className="font-heading font-bold text-white text-sm mb-1">{d.player}</p>
+      <p className="font-heading mb-0.5" style={{ color: team?.primaryColor }}>{team?.shortName} · {d.role}</p>
+      <p className="text-gray-400">{d.nationality}</p>
+      <div className="mt-2 pt-2 border-t border-ipl-dark-border flex gap-4">
+        <div>
+          <p className="text-gray-600 uppercase" style={{ fontSize: "9px" }}>Base</p>
+          <p className="text-gray-300 font-mono font-semibold">₹{d.base}Cr</p>
+        </div>
+        <div>
+          <p className="text-gray-600 uppercase" style={{ fontSize: "9px" }}>Sold For</p>
+          <p className="text-ipl-gold font-mono font-bold">₹{d.sold}Cr</p>
+        </div>
+        <div>
+          <p className="text-gray-600 uppercase" style={{ fontSize: "9px" }}>Multiple</p>
+          <p className="text-emerald-400 font-mono font-bold">{(d.sold / d.base).toFixed(1)}x</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function AuctionPage() {
+  const [filterTeam, setFilterTeam] = useState("all");
+  const [filterRole, setFilterRole] = useState("All");
+  const [sortKey, setSortKey] = useState<SortKey>("sold");
+  const [sortAsc, setSortAsc] = useState(false);
+  const [view, setView] = useState<"table" | "chart">("table");
+
+  const filtered = useMemo(() => {
+    return AUCTION_DATA
+      .filter((p) => filterTeam === "all" || p.team === filterTeam)
+      .filter((p) => filterRole === "All" || p.role === filterRole)
+      .sort((a, b) => {
+        let diff = 0;
+        if (sortKey === "sold") diff = a.sold - b.sold;
+        else if (sortKey === "player") diff = a.player.localeCompare(b.player);
+        else if (sortKey === "team") diff = a.team.localeCompare(b.team);
+        else if (sortKey === "role") diff = a.role.localeCompare(b.role);
+        return sortAsc ? diff : -diff;
+      });
+  }, [filterTeam, filterRole, sortKey, sortAsc]);
+
+  const totalSpend = useMemo(() =>
+    AUCTION_DATA.filter((p) => filterTeam === "all" || p.team === filterTeam)
+      .reduce((sum, p) => sum + p.sold, 0), [filterTeam]);
+
+  const teamSpends = useMemo(() => {
+    const map: Record<string, number> = {};
+    AUCTION_DATA.forEach((p) => {
+      map[p.team] = (map[p.team] ?? 0) + p.sold;
+    });
+    return Object.entries(map).sort((a, b) => b[1] - a[1]);
+  }, []);
+
+  function toggleSort(key: SortKey) {
+    if (sortKey === key) setSortAsc(!sortAsc);
+    else { setSortKey(key); setSortAsc(false); }
+  }
+
+  const SortIcon = ({ k }: { k: SortKey }) =>
+    sortKey === k
+      ? sortAsc ? <ChevronUp className="w-3 h-3 inline ml-0.5" /> : <ChevronDown className="w-3 h-3 inline ml-0.5" />
+      : null;
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-12">
+      {/* Header */}
+      <div className="flex items-start gap-4 mb-8">
+        <div className="p-2.5 rounded-xl bg-ipl-gold/20 text-ipl-gold">
+          <DollarSign className="w-5 h-5" />
+        </div>
+        <div>
+          <h1 className="font-display text-5xl text-white">AUCTION TRACKER</h1>
+          <p className="text-gray-500 text-sm mt-1">IPL 2026 · Top auction purchases · ₹ Crore</p>
+        </div>
+      </div>
+
+      {/* Summary cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        {[
+          { label: "Players Tracked", value: AUCTION_DATA.length },
+          { label: "Total Spend", value: `₹${AUCTION_DATA.reduce((s, p) => s + p.sold, 0).toFixed(1)}Cr` },
+          { label: "Highest Bid", value: `₹${Math.max(...AUCTION_DATA.map(p => p.sold))}Cr` },
+          { label: "Avg Price", value: `₹${(AUCTION_DATA.reduce((s, p) => s + p.sold, 0) / AUCTION_DATA.length).toFixed(1)}Cr` },
+        ].map((s) => (
+          <div key={s.label} className="ipl-card p-4 text-center">
+            <p className="text-xs font-heading uppercase tracking-wider text-gray-500 mb-1">{s.label}</p>
+            <p className="font-display text-2xl text-ipl-gold">{s.value}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Team spend bar chart */}
+      <div className="ipl-card p-5 mb-8">
+        <h2 className="font-heading font-semibold text-white mb-4 flex items-center gap-2">
+          <TrendingUp className="w-4 h-4 text-ipl-gold" /> Team-wise Spend (tracked players)
+        </h2>
+        <div className="space-y-2.5">
+          {teamSpends.map(([teamId, spend]) => {
+            const team = IPL_TEAMS.find((t) => t.id === teamId);
+            const pct = (spend / teamSpends[0][1]) * 100;
+            return (
+              <div key={teamId} className="flex items-center gap-3">
+                <div className="w-10 text-xs font-heading font-bold text-right shrink-0" style={{ color: team?.primaryColor }}>{team?.shortName}</div>
+                <div className="flex-1 bg-ipl-dark rounded-full h-5 overflow-hidden">
+                  <div
+                    className="h-full rounded-full flex items-center justify-end pr-2 transition-all duration-700"
+                    style={{ width: `${pct}%`, background: `${team?.primaryColor}cc` }}
+                  >
+                    <span className="text-xs font-mono font-bold text-white" style={{ fontSize: "10px" }}>
+                      ₹{spend.toFixed(1)}Cr
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Filters + View Toggle */}
+      <div className="flex flex-wrap gap-3 mb-5 items-center">
+        <div className="flex items-center gap-1.5 text-gray-500 text-xs font-heading">
+          <Filter className="w-3.5 h-3.5" /> Filter:
+        </div>
+        <select
+          value={filterTeam}
+          onChange={(e) => setFilterTeam(e.target.value)}
+          className="px-3 py-2 bg-ipl-dark-card border border-ipl-dark-border rounded-lg text-sm text-white font-heading focus:border-ipl-gold/40 outline-none"
+        >
+          <option value="all">All Teams</option>
+          {IPL_TEAMS.map((t) => <option key={t.id} value={t.id}>{t.shortName}</option>)}
+        </select>
+        <div className="flex gap-1.5">
+          {["All", "Batsman", "Bowler", "All-Rounder", "Wicket-Keeper"].map((role) => (
+            <button
+              key={role}
+              onClick={() => setFilterRole(role)}
+              className={cn(
+                "px-3 py-1.5 rounded-lg text-xs font-heading transition-all border",
+                filterRole === role
+                  ? "bg-ipl-gold/20 text-ipl-gold border-ipl-gold/30"
+                  : "text-gray-500 border-ipl-dark-border hover:text-white"
+              )}
+            >{role}</button>
+          ))}
+        </div>
+        <div className="ml-auto flex gap-2">
+          {(["table", "chart"] as const).map((v) => (
+            <button
+              key={v}
+              onClick={() => setView(v)}
+              className={cn(
+                "px-3 py-1.5 rounded-lg text-xs font-heading capitalize border transition-all",
+                view === v
+                  ? "bg-ipl-gold/20 text-ipl-gold border-ipl-gold/30"
+                  : "text-gray-500 border-ipl-dark-border hover:text-white"
+              )}
+            >{v}</button>
+          ))}
+        </div>
+      </div>
+
+      {view === "table" ? (
+        <div className="ipl-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-ipl-dark-border">
+                  <th className="text-left px-4 py-3 text-xs font-heading uppercase tracking-wider text-gray-500 w-8">#</th>
+                  <th className="text-left px-4 py-3 text-xs font-heading uppercase tracking-wider text-gray-500 cursor-pointer hover:text-white" onClick={() => toggleSort("player")}>
+                    Player <SortIcon k="player" />
+                  </th>
+                  <th className="text-left px-4 py-3 text-xs font-heading uppercase tracking-wider text-gray-500 cursor-pointer hover:text-white" onClick={() => toggleSort("team")}>
+                    Team <SortIcon k="team" />
+                  </th>
+                  <th className="text-left px-4 py-3 text-xs font-heading uppercase tracking-wider text-gray-500 cursor-pointer hover:text-white" onClick={() => toggleSort("role")}>
+                    Role <SortIcon k="role" />
+                  </th>
+                  <th className="text-center px-4 py-3 text-xs font-heading uppercase tracking-wider text-gray-500">Base</th>
+                  <th className="text-center px-4 py-3 text-xs font-heading uppercase tracking-wider text-gray-500 cursor-pointer hover:text-white" onClick={() => toggleSort("sold")}>
+                    Sold <SortIcon k="sold" />
+                  </th>
+                  <th className="text-center px-4 py-3 text-xs font-heading uppercase tracking-wider text-gray-500">Multiple</th>
+                  <th className="text-right px-4 py-3 text-xs font-heading uppercase tracking-wider text-gray-500">Value Bar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((p, i) => {
+                  const team = IPL_TEAMS.find((t) => t.id === p.team)!;
+                  const multiple = (p.sold / p.base).toFixed(1);
+                  const maxSold = Math.max(...AUCTION_DATA.map(x => x.sold));
+                  return (
+                    <tr key={p.player} className="border-b border-ipl-dark-border hover:bg-white/[0.02] transition-colors">
+                      <td className="px-4 py-3 text-xs text-gray-600 font-mono">{i + 1}</td>
+                      <td className="px-4 py-3">
+                        <div>
+                          <p className="font-heading font-semibold text-white text-sm">{p.player}</p>
+                          <p className="text-xs text-gray-600">{p.nationality}</p>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-display shrink-0"
+                            style={{ background: `${team.primaryColor}22`, border: `1px solid ${team.primaryColor}44`, color: team.primaryColor }}>
+                            {team.shortName.slice(0, 2)}
+                          </div>
+                          <span className="text-xs font-heading text-gray-300">{team.shortName}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="text-xs px-2 py-0.5 rounded-full border font-heading"
+                          style={{ color: ROLE_COLORS[p.role], background: `${ROLE_COLORS[p.role]}18`, borderColor: `${ROLE_COLORS[p.role]}33` }}>
+                          {p.role}
+                        </span>
+                      </td>
+                      <td className="text-center px-4 py-3 text-sm text-gray-500 font-mono">₹{p.base}Cr</td>
+                      <td className="text-center px-4 py-3">
+                        <span className="text-ipl-gold font-mono font-bold text-sm">₹{p.sold}Cr</span>
+                      </td>
+                      <td className="text-center px-4 py-3">
+                        <span className={cn("font-mono text-xs font-semibold",
+                          Number(multiple) > 10 ? "text-emerald-400" : Number(multiple) > 5 ? "text-amber-400" : "text-gray-400")}>
+                          {multiple}x
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-2">
+                          <div className="w-24 h-1.5 rounded-full bg-ipl-dark overflow-hidden">
+                            <div className="h-full rounded-full" style={{ width: `${(p.sold / maxSold) * 100}%`, background: team.primaryColor }} />
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        <div className="ipl-card p-5">
+          <p className="text-xs text-gray-500 font-heading mb-4">
+            Bubble size = auction price · X axis = price rank · Y axis = sold price (₹ Cr) · Color = team
+          </p>
+          <ResponsiveContainer width="100%" height={400}>
+            <ScatterChart margin={{ top: 10, right: 20, bottom: 20, left: 0 }}>
+              <XAxis dataKey="index" name="Rank" hide />
+              <YAxis dataKey="sold" name="Price" unit="Cr" tick={{ fontSize: 11, fill: "#6b7280" }} stroke="#2A2A38" />
+              <ZAxis dataKey="sold" range={[40, 400]} />
+              <Tooltip content={<CustomTooltip />} />
+              <Scatter
+                data={filtered.map((p, i) => ({ ...p, index: i + 1 }))}
+                isAnimationActive
+              >
+                {filtered.map((p, i) => {
+                  const team = IPL_TEAMS.find((t) => t.id === p.team);
+                  return <Cell key={i} fill={team?.primaryColor ?? "#D4AF37"} fillOpacity={0.85} />;
+                })}
+              </Scatter>
+            </ScatterChart>
+          </ResponsiveContainer>
+          {/* Role legend */}
+          <div className="flex flex-wrap gap-3 mt-3 justify-center">
+            {Object.entries(ROLE_COLORS).map(([role, color]) => (
+              <div key={role} className="flex items-center gap-1.5 text-xs text-gray-400 font-heading">
+                <div className="w-2 h-2 rounded-full" style={{ background: color }} />
+                {role}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+================
+File: src/app/hall-of-fame/page.tsx
+================
+"use client";
+import { useState } from "react";
+import { Trophy, Star, Zap, ChevronLeft, ChevronRight } from "lucide-react";
+import { IPL_HISTORY, getMostTitles } from "@/data/historical";
+import { IPL_TEAMS } from "@/data/teams";
+import { cn } from "@/lib/utils";
+
+const TEAM_COLORS: Record<string, string> = {
+  "Mumbai Indians": "#004BA0",
+  "Chennai Super Kings": "#FFCB05",
+  "Royal Challengers Bengaluru": "#D4211C",
+  "Kolkata Knight Riders": "#2E0854",
+  "Sunrisers Hyderabad": "#FF822A",
+  "Delhi Capitals": "#0078BC",
+  "Rajasthan Royals": "#EA1A85",
+  "Gujarat Titans": "#1C1C1C",
+  "Deccan Chargers": "#6B46C1",
+  "Rising Pune Supergiant": "#820C87",
+};
+
+export default function HallOfFamePage() {
+  const [selectedYear, setSelectedYear] = useState(2025);
+  const champions = getMostTitles();
+  const season = IPL_HISTORY.find((s) => s.year === selectedYear)!;
+  const winColor = TEAM_COLORS[season.winner] ?? "#D4AF37";
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 py-12">
+      {/* Header */}
+      <div className="flex items-start gap-4 mb-10">
+        <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-400">
+          <Trophy className="w-5 h-5" />
+        </div>
+        <div>
+          <h1 className="font-display text-5xl text-white">HALL OF FAME</h1>
+          <p className="text-gray-500 text-sm mt-1">Every IPL season from 2008 to 2025</p>
+        </div>
+      </div>
+
+      {/* Timeline scroller */}
+      <div className="ipl-card p-4 mb-8 overflow-x-auto timeline-track">
+        <div className="flex gap-2 min-w-max">
+          {IPL_HISTORY.map((s) => {
+            const color = TEAM_COLORS[s.winner] ?? "#D4AF37";
+            return (
+              <button
+                key={s.year}
+                onClick={() => setSelectedYear(s.year)}
+                className={cn(
+                  "flex flex-col items-center gap-1.5 px-4 py-3 rounded-xl border transition-all min-w-16",
+                  selectedYear === s.year
+                    ? "border-ipl-gold/60 bg-ipl-gold/10"
+                    : "border-ipl-dark-border hover:border-white/20 bg-ipl-dark"
+                )}
+              >
+                <span className="font-display text-xl text-white">{s.year}</span>
+                <div
+                  className="w-2.5 h-2.5 rounded-full"
+                  style={{ backgroundColor: color }}
+                />
+                <span className="text-xs text-gray-600 font-heading" style={{ fontSize: "9px" }}>
+                  {s.winner.split(" ").map((w) => w[0]).join("").replace(/[^A-Z]/g, "").slice(0, 3)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Selected Season Detail */}
+      <div
+        className="ipl-card p-6 md:p-8 mb-10"
+        style={{ borderTop: `4px solid ${winColor}` }}
+      >
+        <div className="flex flex-col md:flex-row gap-6">
+          {/* Champion */}
+          <div className="flex-1">
+            <p className="text-xs font-heading uppercase tracking-widest text-gray-500 mb-2">
+              {selectedYear} Champions
+            </p>
+            <h2 className="font-display text-4xl md:text-5xl text-white mb-1" style={{ color: winColor }}>
+              {season.winner}
+            </h2>
+            <p className="text-gray-400 text-sm mb-4">{season.finalScore}</p>
+            <p className="text-gray-600 text-xs font-heading">
+              Final at {season.finalVenue}
+            </p>
+            <div className="mt-4 py-3 px-4 rounded-xl bg-white/5 border border-white/5">
+              <p className="text-xs text-gray-500 font-heading">Runner Up</p>
+              <p className="text-white font-heading font-semibold text-sm">{season.runnerUp}</p>
+            </div>
+          </div>
+
+          {/* Divider */}
+          <div className="w-px bg-ipl-dark-border hidden md:block" />
+
+          {/* Caps + MVP */}
+          <div className="flex-1 grid grid-cols-1 gap-4">
+            {[
+              { icon: "🟠", label: "Orange Cap (Most Runs)", value: season.orangeCap, color: "#FF822A" },
+              { icon: "🟣", label: "Purple Cap (Most Wickets)", value: season.purpleCap, color: "#7C3AED" },
+              { icon: "⭐", label: "Most Valuable Player", value: season.mvp, color: "#D4AF37" },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="flex items-center gap-3 p-3 rounded-xl bg-ipl-dark border border-ipl-dark-border"
+              >
+                <span className="text-2xl">{item.icon}</span>
+                <div>
+                  <p className="text-xs text-gray-500 font-heading">{item.label}</p>
+                  <p className="font-heading font-semibold text-sm" style={{ color: item.color }}>
+                    {item.value}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Tournament Stats */}
+          <div className="flex-1 grid grid-cols-2 gap-3">
+            {[
+              { label: "Matches", value: season.totalMatches },
+              { label: "Sixes", value: season.totalSixes.toLocaleString() },
+              { label: "Fours", value: season.totalFours.toLocaleString() },
+              { label: "Season", value: `IPL ${selectedYear - 2007}` },
+            ].map((s) => (
+              <div key={s.label} className="bg-ipl-dark rounded-xl p-3 text-center">
+                <p className="text-xs text-gray-600 font-heading uppercase">{s.label}</p>
+                <p className="font-display text-2xl text-ipl-gold">{s.value}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* All-Time Champions */}
+      <h2 className="font-display text-3xl text-white mb-5">ALL-TIME CHAMPIONS</h2>
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mb-10">
+        {champions.map((entry, idx) => {
+          const color = TEAM_COLORS[entry.team] ?? "#6b7280";
+          return (
+            <div
+              key={entry.team}
+              className="ipl-card p-5"
+              style={{ borderLeft: `3px solid ${color}` }}
+            >
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-xs text-gray-500 font-heading mb-1">#{idx + 1}</p>
+                  <p className="font-heading font-bold text-white text-sm">{entry.team}</p>
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {entry.years.map((y) => (
+                      <button
+                        key={y}
+                        onClick={() => setSelectedYear(y)}
+                        className="text-xs px-2 py-0.5 rounded-full font-mono hover:text-ipl-gold transition-colors"
+                        style={{
+                          background: `${color}22`,
+                          color: color,
+                          border: `1px solid ${color}44`,
+                        }}
+                      >
+                        {y}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="font-display text-4xl" style={{ color }}>
+                    {entry.count}
+                  </div>
+                  <p className="text-xs text-gray-600 font-heading">{entry.count === 1 ? "title" : "titles"}</p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Records Section */}
+      <h2 className="font-display text-3xl text-white mb-5">ALL-TIME RECORDS</h2>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { icon: "🏏", label: "Most Runs", player: "Virat Kohli", value: "8,004", team: "RCB" },
+          { icon: "🎯", label: "Most Wickets", player: "Yuzvendra Chahal", value: "205", team: "RR" },
+          { icon: "💥", label: "Most Sixes", player: "Chris Gayle", value: "357", team: "RCB" },
+          { icon: "🏆", label: "Most Titles", player: "Rohit Sharma", value: "6", team: "MI" },
+        ].map((r) => (
+          <div key={r.label} className="ipl-card p-5 text-center">
+            <span className="text-3xl">{r.icon}</span>
+            <p className="text-xs font-heading uppercase tracking-wider text-gray-500 mt-2 mb-1">{r.label}</p>
+            <p className="font-display text-3xl text-ipl-gold">{r.value}</p>
+            <p className="font-heading font-semibold text-white text-sm mt-1">{r.player}</p>
+            <p className="text-xs text-gray-600">{r.team}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+================
+File: src/app/head-to-head/page.tsx
+================
+"use client";
+import { useState, useMemo } from "react";
+import { TrendingUp, Swords, RefreshCw } from "lucide-react";
+import { IPL_TEAMS } from "@/data/teams";
+import { cn } from "@/lib/utils";
+import {
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
+} from "recharts";
+
+// Sample H2H data
+const H2H_DATA: Record<string, Record<string, { wins: number; encounters: number; avgMargin: number; lastFive: ("A" | "B" | "N")[] }>> = {
+  mi: {
+    csk: { wins: 22, encounters: 36, avgMargin: 14, lastFive: ["A", "B", "A", "A", "B"] },
+    rcb: { wins: 19, encounters: 32, avgMargin: 18, lastFive: ["A", "A", "B", "A", "A"] },
+    kkr: { wins: 17, encounters: 30, avgMargin: 12, lastFive: ["A", "B", "A", "B", "A"] },
+    srh: { wins: 14, encounters: 25, avgMargin: 11, lastFive: ["B", "A", "B", "A", "A"] },
+  },
+  csk: {
+    mi: { wins: 14, encounters: 36, avgMargin: 12, lastFive: ["B", "A", "B", "B", "A"] },
+    rcb: { wins: 21, encounters: 33, avgMargin: 20, lastFive: ["A", "B", "A", "A", "A"] },
+    kkr: { wins: 18, encounters: 31, avgMargin: 15, lastFive: ["A", "A", "B", "A", "A"] },
+    srh: { wins: 16, encounters: 28, avgMargin: 18, lastFive: ["A", "A", "A", "B", "A"] },
+  },
+};
+
+function getH2HRecord(teamA: string, teamB: string) {
+  const base = H2H_DATA[teamA]?.[teamB] ?? { wins: 12, encounters: 22, avgMargin: 14, lastFive: ["A","B","A","B","A"] as const };
+  return {
+    teamA: base.wins,
+    teamB: base.encounters - base.wins,
+    encounters: base.encounters,
+    avgMargin: base.avgMargin,
+    lastFive: base.lastFive,
+  };
+}
+
+export default function HeadToHeadPage() {
+  const [teamA, setTeamA] = useState("mi");
+  const [teamB, setTeamB] = useState("csk");
+
+  const h2h = useMemo(() => getH2HRecord(teamA, teamB), [teamA, teamB]);
+  const tA = IPL_TEAMS.find((t) => t.id === teamA)!;
+  const tB = IPL_TEAMS.find((t) => t.id === teamB)!;
+
+  const winPctA = ((h2h.teamA / h2h.encounters) * 100).toFixed(0);
+  const winPctB = ((h2h.teamB / h2h.encounters) * 100).toFixed(0);
+
+  const barData = [
+    { name: "Wins", A: h2h.teamA, B: h2h.teamB },
+    { name: "Win %", A: parseInt(winPctA), B: parseInt(winPctB) },
+  ];
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 py-12">
+      {/* Header */}
+      <div className="flex items-start gap-4 mb-10">
+        <div className="p-2.5 rounded-xl bg-blue-500/20 text-blue-400">
+          <Swords className="w-5 h-5" />
+        </div>
+        <div>
+          <h1 className="font-display text-5xl text-white">HEAD-TO-HEAD</h1>
+          <p className="text-gray-500 text-sm mt-1">All-time record between any two IPL teams</p>
+        </div>
+      </div>
+
+      {/* Team Selectors */}
+      <div className="flex items-center gap-4 mb-8 flex-wrap">
+        <select
+          value={teamA}
+          onChange={(e) => setTeamA(e.target.value)}
+          className="flex-1 min-w-36 px-4 py-3 bg-ipl-dark-card border border-ipl-dark-border rounded-xl text-white font-heading text-sm focus:border-ipl-gold/40 outline-none"
+        >
+          {IPL_TEAMS.filter((t) => t.id !== teamB).map((t) => (
+            <option key={t.id} value={t.id}>{t.name}</option>
+          ))}
+        </select>
+
+        <div className="flex flex-col items-center gap-1">
+          <div className="font-display text-3xl text-ipl-gold">VS</div>
+          <button
+            onClick={() => { const tmp = teamA; setTeamA(teamB); setTeamB(tmp); }}
+            className="p-1.5 rounded-lg bg-white/5 text-gray-500 hover:text-white hover:bg-white/10 transition-all"
+            title="Swap teams"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <select
+          value={teamB}
+          onChange={(e) => setTeamB(e.target.value)}
+          className="flex-1 min-w-36 px-4 py-3 bg-ipl-dark-card border border-ipl-dark-border rounded-xl text-white font-heading text-sm focus:border-ipl-gold/40 outline-none"
+        >
+          {IPL_TEAMS.filter((t) => t.id !== teamA).map((t) => (
+            <option key={t.id} value={t.id}>{t.name}</option>
+          ))}
+        </select>
+      </div>
+
+      {/* Battle Banner */}
+      <div className="ipl-card p-6 mb-6 relative overflow-hidden">
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute left-0 top-0 bottom-0 w-1/2 opacity-5" style={{ background: tA.primaryColor }} />
+          <div className="absolute right-0 top-0 bottom-0 w-1/2 opacity-5" style={{ background: tB.primaryColor }} />
+        </div>
+
+        <div className="relative flex items-center justify-between gap-6">
+          {/* Team A */}
+          <div className="flex-1 text-center">
+            <div
+              className="w-16 h-16 rounded-full mx-auto mb-2 flex items-center justify-center text-2xl font-display"
+              style={{ background: `${tA.primaryColor}22`, border: `3px solid ${tA.primaryColor}66`, color: tA.primaryColor }}
+            >
+              {tA.shortName.slice(0, 2)}
+            </div>
+            <p className="font-heading font-bold text-white">{tA.shortName}</p>
+            <p className="font-display text-5xl mt-2" style={{ color: tA.primaryColor }}>{h2h.teamA}</p>
+            <p className="text-xs text-gray-500 font-heading mt-1">Wins ({winPctA}%)</p>
+          </div>
+
+          {/* Center */}
+          <div className="text-center shrink-0">
+            <p className="font-display text-6xl text-gray-700">VS</p>
+            <div className="mt-2 px-3 py-1.5 rounded-lg bg-ipl-dark border border-ipl-dark-border">
+              <p className="font-mono text-2xl text-white font-bold">{h2h.encounters}</p>
+              <p className="text-xs text-gray-600 font-heading">Matches</p>
+            </div>
+          </div>
+
+          {/* Team B */}
+          <div className="flex-1 text-center">
+            <div
+              className="w-16 h-16 rounded-full mx-auto mb-2 flex items-center justify-center text-2xl font-display"
+              style={{ background: `${tB.primaryColor}22`, border: `3px solid ${tB.primaryColor}66`, color: tB.primaryColor }}
+            >
+              {tB.shortName.slice(0, 2)}
+            </div>
+            <p className="font-heading font-bold text-white">{tB.shortName}</p>
+            <p className="font-display text-5xl mt-2" style={{ color: tB.primaryColor }}>{h2h.teamB}</p>
+            <p className="text-xs text-gray-500 font-heading mt-1">Wins ({winPctB}%)</p>
+          </div>
+        </div>
+
+        {/* Win bar */}
+        <div className="mt-6 h-3 rounded-full overflow-hidden flex">
+          <div
+            className="h-full transition-all duration-700"
+            style={{ width: `${winPctA}%`, background: tA.primaryColor }}
+          />
+          <div
+            className="h-full transition-all duration-700"
+            style={{ width: `${winPctB}%`, background: tB.primaryColor }}
+          />
+        </div>
+        <div className="flex justify-between mt-1">
+          <span className="text-xs font-heading" style={{ color: tA.primaryColor }}>{tA.shortName} {winPctA}%</span>
+          <span className="text-xs font-heading" style={{ color: tB.primaryColor }}>{winPctB}% {tB.shortName}</span>
+        </div>
+      </div>
+
+      {/* Stats Row */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        {[
+          { label: "Total Matches", value: h2h.encounters },
+          { label: `${tA.shortName} Wins`, value: h2h.teamA, color: tA.primaryColor },
+          { label: `${tB.shortName} Wins`, value: h2h.teamB, color: tB.primaryColor },
+          { label: "Avg Win Margin", value: `${h2h.avgMargin} runs` },
+        ].map((s) => (
+          <div key={s.label} className="ipl-card p-4 text-center">
+            <p className="text-xs font-heading uppercase tracking-wider text-gray-500 mb-1">{s.label}</p>
+            <p className="font-display text-3xl" style={{ color: s.color ?? "#fff" }}>{s.value}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Last 5 Encounters */}
+      <div className="ipl-card p-5 mb-6">
+        <h3 className="font-heading font-semibold text-white mb-4">Last 5 Encounters</h3>
+        <div className="flex items-center gap-3">
+          {h2h.lastFive.map((result, i) => {
+            const color = result === "A" ? tA.primaryColor : result === "B" ? tB.primaryColor : "#6b7280";
+            const label = result === "A" ? tA.shortName : result === "B" ? tB.shortName : "NR";
+            return (
+              <div
+                key={i}
+                className="flex-1 flex flex-col items-center gap-1.5 p-3 rounded-xl"
+                style={{ background: `${color}15`, border: `1px solid ${color}33` }}
+              >
+                <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-display" style={{ background: `${color}33`, color }}>
+                  {label}
+                </div>
+                <p className="text-xs text-gray-500 font-heading">Match {h2h.encounters - 4 + i}</p>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Bar Chart */}
+      <div className="ipl-card p-5">
+        <h3 className="font-heading font-semibold text-white mb-4 flex items-center gap-2">
+          <TrendingUp className="w-4 h-4 text-ipl-gold" />
+          Head-to-Head Comparison
+        </h3>
+        <ResponsiveContainer width="100%" height={200}>
+          <BarChart data={barData} barGap={8}>
+            <XAxis dataKey="name" stroke="#4b5563" tick={{ fontSize: 12, fill: "#9ca3af", fontFamily: "Barlow Condensed" }} />
+            <YAxis stroke="#4b5563" tick={{ fontSize: 11, fill: "#6b7280" }} />
+            <Tooltip
+              contentStyle={{ background: "#13131A", border: "1px solid #2A2A38", borderRadius: "8px", fontSize: "12px" }}
+              labelStyle={{ color: "#fff" }}
+            />
+            <Bar dataKey="A" name={tA.shortName} radius={[4, 4, 0, 0]} fill={tA.primaryColor} />
+            <Bar dataKey="B" name={tB.shortName} radius={[4, 4, 0, 0]} fill={tB.primaryColor} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+================
+File: src/app/nrr-calculator/page.tsx
+================
+"use client";
+import { useState, useMemo } from "react";
+import { Calculator, Info, TrendingUp, TrendingDown, Target, ChevronDown } from "lucide-react";
+import { IPL_TEAMS } from "@/data/teams";
+import { calculateNRR, calculateNewNRR } from "@/lib/cricketdata";
+import { formatNRR, nrrColor, cn } from "@/lib/utils";
+
+// ── Mock current standings for demo (replace with live API data) ──────────────
+const DEMO_STANDINGS = [
+  { teamId: "mi", points: 14, played: 10, runsFor: 1820, oversFor: 100, runsAgainst: 1750, oversAgainst: 100 },
+  { teamId: "csk", points: 12, played: 10, runsFor: 1760, oversFor: 100, runsAgainst: 1720, oversAgainst: 100 },
+  { teamId: "rcb", points: 12, played: 10, runsFor: 1800, oversFor: 100, runsAgainst: 1780, oversAgainst: 100 },
+  { teamId: "kkr", points: 10, played: 10, runsFor: 1700, oversFor: 100, runsAgainst: 1690, oversAgainst: 100 },
+  { teamId: "srh", points: 10, played: 10, runsFor: 1750, oversFor: 100, runsAgainst: 1760, oversAgainst: 100 },
+  { teamId: "dc", points: 8, played: 10, runsFor: 1680, oversFor: 100, runsAgainst: 1700, oversAgainst: 100 },
+  { teamId: "rr", points: 8, played: 10, runsFor: 1660, oversFor: 100, runsAgainst: 1680, oversAgainst: 100 },
+  { teamId: "pbks", points: 6, played: 10, runsFor: 1640, oversFor: 100, runsAgainst: 1700, oversAgainst: 100 },
+  { teamId: "lsg", points: 6, played: 10, runsFor: 1620, oversFor: 100, runsAgainst: 1680, oversAgainst: 100 },
+  { teamId: "gt", points: 4, played: 10, runsFor: 1580, oversFor: 100, runsAgainst: 1660, oversAgainst: 100 },
+];
+
+type ScenarioResult = {
+  label: string;
+  nrr: number;
+  delta: number;
+  feasible: boolean;
+  description: string;
+};
+
+export default function NRRCalculatorPage() {
+  const [selectedTeam, setSelectedTeam] = useState(DEMO_STANDINGS[0].teamId);
+  const [matchRunsFor, setMatchRunsFor] = useState(170);
+  const [matchOversFor, setMatchOversFor] = useState(20);
+  const [matchRunsAgainst, setMatchRunsAgainst] = useState(150);
+  const [matchOversAgainst, setMatchOversAgainst] = useState(20);
+  const [targetNRR, setTargetNRR] = useState(0.5);
+  const [activeTab, setActiveTab] = useState<"calculator" | "scenarios">("calculator");
+
+  const teamData = DEMO_STANDINGS.find((t) => t.teamId === selectedTeam)!;
+  const team = IPL_TEAMS.find((t) => t.id === selectedTeam)!;
+
+  const currentNRR = useMemo(
+    () => calculateNRR(teamData.runsFor, teamData.oversFor, teamData.runsAgainst, teamData.oversAgainst),
+    [teamData]
+  );
+
+  const newNRR = useMemo(
+    () => calculateNewNRR(
+      teamData.runsFor, teamData.oversFor,
+      teamData.runsAgainst, teamData.oversAgainst,
+      matchRunsFor, matchOversFor,
+      matchRunsAgainst, matchOversAgainst
+    ),
+    [teamData, matchRunsFor, matchOversFor, matchRunsAgainst, matchOversAgainst]
+  );
+
+  const nrrDelta = newNRR - currentNRR;
+
+  // Scenario generator
+  const scenarios: ScenarioResult[] = useMemo(() => {
+    const results: ScenarioResult[] = [];
+    const margins = [10, 20, 30, 40, 50];
+    const overs = 20;
+
+    // Win by runs (bat first)
+    for (const margin of margins) {
+      const scored = 160 + margin;
+      const conceded = 160;
+      const nrr = calculateNewNRR(teamData.runsFor, teamData.oversFor, teamData.runsAgainst, teamData.oversAgainst, scored, overs, conceded, overs);
+      results.push({
+        label: `Win by ${margin} runs`,
+        nrr,
+        delta: nrr - currentNRR,
+        feasible: margin <= 50,
+        description: `Score ~${scored}, restrict to ~${conceded}`,
+      });
+    }
+
+    // Win by wickets (chase)
+    const wicketScenarios = [
+      { wickets: 2, overs: 19.5, oppRuns: 160 },
+      { wickets: 4, overs: 18, oppRuns: 160 },
+      { wickets: 6, overs: 16, oppRuns: 160 },
+      { wickets: 8, overs: 14, oppRuns: 160 },
+    ];
+    for (const s of wicketScenarios) {
+      const nrr = calculateNewNRR(teamData.runsFor, teamData.oversFor, teamData.runsAgainst, teamData.oversAgainst, 161, s.overs, s.oppRuns, overs);
+      results.push({
+        label: `Win by ${10 - s.wickets} wickets`,
+        nrr,
+        delta: nrr - currentNRR,
+        feasible: true,
+        description: `Chase ${s.oppRuns + 1} in ${s.overs} overs`,
+      });
+    }
+
+    return results.sort((a, b) => b.delta - a.delta);
+  }, [teamData, currentNRR]);
+
+  // What runs needed to reach target NRR
+  const runsNeeded = useMemo(() => {
+    for (let runs = 100; runs <= 300; runs++) {
+      const nrr = calculateNewNRR(teamData.runsFor, teamData.oversFor, teamData.runsAgainst, teamData.oversAgainst, runs, 20, 120, 20);
+      if (nrr >= targetNRR) return runs;
+    }
+    return null;
+  }, [teamData, targetNRR]);
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 py-12">
+      {/* Header */}
+      <div className="mb-10">
+        <div className="flex items-center gap-3 mb-3">
+          <div className="p-2.5 rounded-xl bg-rose-500/20 text-rose-400">
+            <Calculator className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="font-display text-5xl text-white">NRR CALCULATOR</h1>
+            <p className="text-gray-500 text-sm">Simulate match outcomes and qualification scenarios</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Team Selector */}
+      <div className="ipl-card p-5 mb-6">
+        <label className="text-xs font-heading uppercase tracking-wider text-gray-500 mb-3 block">
+          Select Team
+        </label>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          {DEMO_STANDINGS.map((row) => {
+            const t = IPL_TEAMS.find((x) => x.id === row.teamId)!;
+            const nrr = calculateNRR(row.runsFor, row.oversFor, row.runsAgainst, row.oversAgainst);
+            return (
+              <button
+                key={row.teamId}
+                onClick={() => setSelectedTeam(row.teamId)}
+                className={cn(
+                  "p-3 rounded-xl border text-left transition-all",
+                  selectedTeam === row.teamId
+                    ? "border-ipl-gold/60 bg-ipl-gold/10"
+                    : "border-ipl-dark-border bg-ipl-dark-card hover:border-white/20"
+                )}
+              >
+                <div className="font-heading font-bold text-sm text-white">{t.shortName}</div>
+                <div className={cn("text-xs mt-0.5 font-mono", nrrColor(nrr))}>{formatNRR(nrr)}</div>
+                <div className="text-xs text-gray-600">{row.points} pts</div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Current NRR Summary */}
+      <div className="grid grid-cols-3 gap-4 mb-6">
+        {[
+          { label: "Current NRR", value: formatNRR(currentNRR), color: nrrColor(currentNRR) },
+          { label: "Projected NRR", value: formatNRR(newNRR), color: nrrColor(newNRR) },
+          { label: "NRR Change", value: (nrrDelta >= 0 ? "+" : "") + nrrDelta.toFixed(3), color: nrrDelta >= 0 ? "text-emerald-400" : "text-red-400" },
+        ].map((m) => (
+          <div key={m.label} className="ipl-card p-4 text-center">
+            <p className="text-xs font-heading uppercase tracking-wider text-gray-500 mb-1">{m.label}</p>
+            <p className={cn("font-mono text-2xl font-bold", m.color)}>{m.value}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-2 mb-6">
+        {(["calculator", "scenarios"] as const).map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            className={cn(
+              "px-4 py-2 rounded-lg font-heading text-sm font-semibold capitalize transition-all",
+              activeTab === tab
+                ? "bg-ipl-gold/20 text-ipl-gold border border-ipl-gold/30"
+                : "text-gray-500 hover:text-white bg-ipl-dark-card border border-ipl-dark-border"
+            )}
+          >
+            {tab === "calculator" ? "Match Simulator" : "Scenario Explorer"}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === "calculator" && (
+        <div className="grid md:grid-cols-2 gap-6">
+          {/* Input Panel */}
+          <div className="ipl-card p-6">
+            <h3 className="font-heading font-semibold text-white mb-5 flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-emerald-400" />
+              Your Team ({team.shortName}) Batting
+            </h3>
+            <div className="space-y-4">
+              <div>
+                <label className="text-xs text-gray-500 font-heading uppercase mb-1.5 block">Runs Scored</label>
+                <input
+                  type="number"
+                  value={matchRunsFor}
+                  onChange={(e) => setMatchRunsFor(Number(e.target.value))}
+                  className="w-full bg-ipl-dark border border-ipl-dark-border rounded-lg px-3 py-2 text-white font-mono text-sm focus:border-ipl-gold/50 outline-none"
+                  min={0} max={350}
+                />
+              </div>
+              <div>
+                <label className="text-xs text-gray-500 font-heading uppercase mb-1.5 block">
+                  Overs Faced: <span className="text-ipl-gold font-mono">{matchOversFor}</span>
+                </label>
+                <input
+                  type="range"
+                  value={matchOversFor}
+                  onChange={(e) => setMatchOversFor(Number(e.target.value))}
+                  min={1} max={20} step={0.1}
+                  className="w-full accent-ipl-gold"
+                />
+              </div>
+            </div>
+
+            <div className="my-5 border-t border-ipl-dark-border" />
+
+            <h3 className="font-heading font-semibold text-white mb-5 flex items-center gap-2">
+              <TrendingDown className="w-4 h-4 text-rose-400" />
+              Opposition Batting
+            </h3>
+            <div className="space-y-4">
+              <div>
+                <label className="text-xs text-gray-500 font-heading uppercase mb-1.5 block">Runs Conceded</label>
+                <input
+                  type="number"
+                  value={matchRunsAgainst}
+                  onChange={(e) => setMatchRunsAgainst(Number(e.target.value))}
+                  className="w-full bg-ipl-dark border border-ipl-dark-border rounded-lg px-3 py-2 text-white font-mono text-sm focus:border-ipl-gold/50 outline-none"
+                  min={0} max={350}
+                />
+              </div>
+              <div>
+                <label className="text-xs text-gray-500 font-heading uppercase mb-1.5 block">
+                  Overs Bowled: <span className="text-ipl-gold font-mono">{matchOversAgainst}</span>
+                </label>
+                <input
+                  type="range"
+                  value={matchOversAgainst}
+                  onChange={(e) => setMatchOversAgainst(Number(e.target.value))}
+                  min={1} max={20} step={0.1}
+                  className="w-full accent-ipl-gold"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Results Panel */}
+          <div className="space-y-4">
+            <div className="ipl-card p-6">
+              <h3 className="font-heading font-semibold text-white mb-4 flex items-center gap-2">
+                <Target className="w-4 h-4 text-ipl-gold" />
+                NRR Impact
+              </h3>
+              <div className="space-y-4">
+                <div className="flex justify-between items-center py-2 border-b border-ipl-dark-border">
+                  <span className="text-sm text-gray-400">Match run rate (for)</span>
+                  <span className="font-mono text-emerald-400">{(matchRunsFor / matchOversFor).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between items-center py-2 border-b border-ipl-dark-border">
+                  <span className="text-sm text-gray-400">Match run rate (against)</span>
+                  <span className="font-mono text-rose-400">{(matchRunsAgainst / matchOversAgainst).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between items-center py-2 border-b border-ipl-dark-border">
+                  <span className="text-sm text-gray-400">Match NRR</span>
+                  <span className={cn("font-mono font-bold", nrrColor(matchRunsFor / matchOversFor - matchRunsAgainst / matchOversAgainst))}>
+                    {formatNRR(matchRunsFor / matchOversFor - matchRunsAgainst / matchOversAgainst)}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center py-2">
+                  <span className="text-sm font-semibold text-white">New Overall NRR</span>
+                  <span className={cn("font-mono text-xl font-bold", nrrColor(newNRR))}>{formatNRR(newNRR)}</span>
+                </div>
+              </div>
+
+              {/* NRR Delta Bar */}
+              <div className="mt-5 bg-ipl-dark rounded-full h-2 overflow-hidden">
+                <div
+                  className={cn("h-full rounded-full transition-all duration-700", nrrDelta >= 0 ? "bg-emerald-500" : "bg-red-500")}
+                  style={{ width: `${Math.min(Math.abs(nrrDelta) * 100, 100)}%` }}
+                />
+              </div>
+              <p className="text-xs text-gray-600 mt-1.5">NRR change magnitude</p>
+            </div>
+
+            {/* Target NRR Tool */}
+            <div className="ipl-card p-6">
+              <h3 className="font-heading font-semibold text-white mb-4 flex items-center gap-2">
+                <Target className="w-4 h-4 text-purple-400" />
+                Target NRR Planner
+              </h3>
+              <div className="mb-4">
+                <label className="text-xs text-gray-500 font-heading uppercase mb-1.5 block">
+                  Target NRR: <span className="text-purple-400 font-mono">{formatNRR(targetNRR)}</span>
+                </label>
+                <input
+                  type="range"
+                  value={targetNRR}
+                  onChange={(e) => setTargetNRR(Number(e.target.value))}
+                  min={-2} max={2} step={0.05}
+                  className="w-full accent-purple-500"
+                />
+              </div>
+              {runsNeeded !== null ? (
+                <div className="bg-purple-500/10 border border-purple-500/20 rounded-xl p-4">
+                  <p className="text-sm text-gray-400">To reach NRR of <span className="text-purple-400 font-mono">{formatNRR(targetNRR)}</span></p>
+                  <p className="text-white font-heading font-semibold text-base mt-1">
+                    Score at least <span className="text-purple-300 text-2xl font-display">{runsNeeded}</span> runs in 20 overs
+                    <span className="text-gray-500 text-xs"> (if restricting opposition to 120)</span>
+                  </p>
+                </div>
+              ) : (
+                <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4">
+                  <p className="text-sm text-red-400">Target NRR not achievable in a single match at this threshold.</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === "scenarios" && (
+        <div className="ipl-card p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="font-heading font-semibold text-white text-lg">
+              All Possible Outcomes for {team.shortName}
+            </h3>
+            <div className="flex items-center gap-1.5 text-xs text-gray-500">
+              <Info className="w-3.5 h-3.5" />
+              Based on current tournament figures
+            </div>
+          </div>
+          <div className="space-y-2">
+            {scenarios.map((s, i) => (
+              <div
+                key={i}
+                className="flex items-center gap-4 p-3 rounded-xl bg-ipl-dark hover:bg-ipl-dark-card transition-colors"
+              >
+                <div className="w-6 text-center text-gray-600 font-mono text-xs">{i + 1}</div>
+                <div className="flex-1">
+                  <p className="font-heading font-semibold text-sm text-white">{s.label}</p>
+                  <p className="text-xs text-gray-500">{s.description}</p>
+                </div>
+                <div className="text-right">
+                  <p className={cn("font-mono text-sm font-bold", nrrColor(s.nrr))}>{formatNRR(s.nrr)}</p>
+                  <p className={cn("text-xs font-mono", s.delta >= 0 ? "text-emerald-500" : "text-red-500")}>
+                    {s.delta >= 0 ? "▲" : "▼"} {Math.abs(s.delta).toFixed(3)}
+                  </p>
+                </div>
+                <div
+                  className="w-16 h-1.5 rounded-full overflow-hidden bg-ipl-dark-border"
+                >
+                  <div
+                    className={cn("h-full rounded-full", s.delta >= 0 ? "bg-emerald-500" : "bg-red-500")}
+                    style={{ width: `${Math.min(Math.abs(s.delta) * 150, 100)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+================
+File: src/app/players/page.tsx
+================
+"use client";
+import { useState, useMemo } from "react";
+import { Users, Search, SlidersHorizontal } from "lucide-react";
+import { IPL_TEAMS } from "@/data/teams";
+import { cn } from "@/lib/utils";
+import type { Player } from "@/types";
+
+// Sample player data — in production, fetched via /api/cricketdata/players
+const SAMPLE_PLAYERS: Player[] = [
+  { id: "1", name: "Virat Kohli", shortName: "V. Kohli", team: "rcb", role: "Batsman", nationality: "India", age: 36, image: "", isCapped: true, auctionPrice: 21, jerseyNumber: 18, battingStats: { matches: 252, innings: 244, runs: 8004, highScore: 113, average: 37.21, strikeRate: 130.41, fifties: 54, hundreds: 8, fours: 669, sixes: 253, notOuts: 29 }, bowlingStats: { matches: 252, innings: 10, wickets: 4, economy: 8.8, average: 166.5, strikeRate: 113.5, bestBowling: "1/13", fourWickets: 0, fiveWickets: 0, maidens: 0 } },
+  { id: "2", name: "Rohit Sharma", shortName: "R. Sharma", team: "mi", role: "Batsman", nationality: "India", age: 37, image: "", isCapped: true, auctionPrice: 16, jerseyNumber: 45, battingStats: { matches: 248, innings: 236, runs: 6628, highScore: 109, average: 29.59, strikeRate: 130.44, fifties: 42, hundreds: 2, fours: 685, sixes: 267, notOuts: 12 }, bowlingStats: { matches: 248, innings: 14, wickets: 15, economy: 7.8, average: 39.2, strikeRate: 30.1, bestBowling: "2/11", fourWickets: 0, fiveWickets: 0, maidens: 0 } },
+  { id: "3", name: "Jasprit Bumrah", shortName: "J. Bumrah", team: "mi", role: "Bowler", nationality: "India", age: 30, image: "", isCapped: true, auctionPrice: 18, jerseyNumber: 93, battingStats: { matches: 140, innings: 15, runs: 55, highScore: 10, average: 5.5, strikeRate: 80.9, fifties: 0, hundreds: 0, fours: 4, sixes: 2, notOuts: 8 }, bowlingStats: { matches: 140, innings: 138, wickets: 172, economy: 7.39, average: 22.37, strikeRate: 18.1, bestBowling: "5/10", fourWickets: 4, fiveWickets: 1, maidens: 0 } },
+  { id: "4", name: "MS Dhoni", shortName: "MS Dhoni", team: "csk", role: "Wicket-Keeper", nationality: "India", age: 43, image: "", isCapped: true, auctionPrice: 4, jerseyNumber: 7, battingStats: { matches: 264, innings: 216, runs: 5252, highScore: 84, average: 39.49, strikeRate: 135.92, fifties: 24, hundreds: 0, fours: 380, sixes: 241, notOuts: 83 }, bowlingStats: { matches: 264, innings: 0, wickets: 0, economy: 0, average: 0, strikeRate: 0, bestBowling: "-", fourWickets: 0, fiveWickets: 0, maidens: 0 } },
+  { id: "5", name: "KL Rahul", shortName: "KL Rahul", team: "lsg", role: "Wicket-Keeper", nationality: "India", age: 32, image: "", isCapped: true, auctionPrice: 18, jerseyNumber: 1, battingStats: { matches: 132, innings: 128, runs: 4683, highScore: 132, average: 47.78, strikeRate: 136.0, fifties: 38, hundreds: 5, fours: 462, sixes: 195, notOuts: 31 }, bowlingStats: { matches: 132, innings: 0, wickets: 0, economy: 0, average: 0, strikeRate: 0, bestBowling: "-", fourWickets: 0, fiveWickets: 0, maidens: 0 } },
+  { id: "6", name: "Hardik Pandya", shortName: "H. Pandya", team: "mi", role: "All-Rounder", nationality: "India", age: 31, image: "", isCapped: true, auctionPrice: 15, jerseyNumber: 33, battingStats: { matches: 133, innings: 108, runs: 2723, highScore: 91, average: 30.59, strikeRate: 147.34, fifties: 12, hundreds: 0, fours: 245, sixes: 188, notOuts: 24 }, bowlingStats: { matches: 133, innings: 104, wickets: 103, economy: 8.83, average: 30.15, strikeRate: 20.5, bestBowling: "3/20", fourWickets: 0, fiveWickets: 0, maidens: 0 } },
+  { id: "7", name: "Sunil Narine", shortName: "S. Narine", team: "kkr", role: "All-Rounder", nationality: "West Indies", age: 36, image: "", isCapped: true, auctionPrice: 12, jerseyNumber: 11, battingStats: { matches: 175, innings: 95, runs: 1370, highScore: 85, average: 16.93, strikeRate: 154.12, fifties: 5, hundreds: 0, fours: 152, sixes: 83, notOuts: 16 }, bowlingStats: { matches: 175, innings: 165, wickets: 183, economy: 6.67, average: 24.97, strikeRate: 22.5, bestBowling: "5/19", fourWickets: 6, fiveWickets: 1, maidens: 3 } },
+  { id: "8", name: "Pat Cummins", shortName: "P. Cummins", team: "srh", role: "Bowler", nationality: "Australia", age: 31, image: "", isCapped: true, auctionPrice: 20.5, jerseyNumber: 30, battingStats: { matches: 55, innings: 34, runs: 429, highScore: 56, average: 16.5, strikeRate: 152.9, fifties: 1, hundreds: 0, fours: 37, sixes: 33, notOuts: 8 }, bowlingStats: { matches: 55, innings: 53, wickets: 51, economy: 8.51, average: 29.82, strikeRate: 21.0, bestBowling: "4/34", fourWickets: 1, fiveWickets: 0, maidens: 0 } },
+  { id: "9", name: "Shubman Gill", shortName: "S. Gill", team: "gt", role: "Batsman", nationality: "India", age: 25, image: "", isCapped: true, auctionPrice: 12.5, jerseyNumber: 77, battingStats: { matches: 85, innings: 84, runs: 2938, highScore: 129, average: 35.57, strikeRate: 136.64, fifties: 21, hundreds: 3, fours: 298, sixes: 137, notOuts: 1 }, bowlingStats: { matches: 85, innings: 0, wickets: 0, economy: 0, average: 0, strikeRate: 0, bestBowling: "-", fourWickets: 0, fiveWickets: 0, maidens: 0 } },
+  { id: "10", name: "Yuzvendra Chahal", shortName: "Y. Chahal", team: "rr", role: "Bowler", nationality: "India", age: 34, image: "", isCapped: true, auctionPrice: 18, jerseyNumber: 3, battingStats: { matches: 148, innings: 28, runs: 34, highScore: 8, average: 2.43, strikeRate: 68.0, fifties: 0, hundreds: 0, fours: 1, sixes: 0, notOuts: 14 }, bowlingStats: { matches: 148, innings: 147, wickets: 205, economy: 7.59, average: 21.0, strikeRate: 16.6, bestBowling: "5/40", fourWickets: 8, fiveWickets: 1, maidens: 0 } },
+  { id: "11", name: "Sanju Samson", shortName: "S. Samson", team: "rr", role: "Wicket-Keeper", nationality: "India", age: 30, image: "", isCapped: true, auctionPrice: 14, jerseyNumber: 9, battingStats: { matches: 148, innings: 138, runs: 4040, highScore: 119, average: 30.98, strikeRate: 140.48, fifties: 28, hundreds: 4, fours: 380, sixes: 214, notOuts: 7 }, bowlingStats: { matches: 148, innings: 0, wickets: 0, economy: 0, average: 0, strikeRate: 0, bestBowling: "-", fourWickets: 0, fiveWickets: 0, maidens: 0 } },
+  { id: "12", name: "Rashid Khan", shortName: "R. Khan", team: "gt", role: "Bowler", nationality: "Afghanistan", age: 26, image: "", isCapped: true, auctionPrice: 18, jerseyNumber: 19, battingStats: { matches: 115, innings: 62, runs: 427, highScore: 40, average: 10.17, strikeRate: 154.36, fifties: 0, hundreds: 0, fours: 31, sixes: 34, notOuts: 20 }, bowlingStats: { matches: 115, innings: 112, wickets: 139, economy: 6.33, average: 20.52, strikeRate: 19.5, bestBowling: "4/24", fourWickets: 3, fiveWickets: 0, maidens: 1 } },
+];
+
+const ROLES = ["All", "Batsman", "Bowler", "All-Rounder", "Wicket-Keeper"] as const;
+
+function PlayerCard({ player }: { player: Player }) {
+  const [flipped, setFlipped] = useState(false);
+  const team = IPL_TEAMS.find((t) => t.id === player.team)!;
+  const initials = player.name.split(" ").map((n) => n[0]).join("").slice(0, 2);
+
+  const roleColor: Record<string, string> = {
+    Batsman: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
+    Bowler: "text-rose-400 bg-rose-500/10 border-rose-500/20",
+    "All-Rounder": "text-amber-400 bg-amber-500/10 border-amber-500/20",
+    "Wicket-Keeper": "text-purple-400 bg-purple-500/10 border-purple-500/20",
+  };
+
+  return (
+    <div
+      className="flip-card h-72 cursor-pointer"
+      onClick={() => setFlipped(!flipped)}
+    >
+      <div className={cn("flip-card-inner", flipped && "flipped")}>
+        {/* Front */}
+        <div
+          className="flip-card-front ipl-card flex flex-col items-center justify-center p-5 gap-3"
+          style={{ borderTop: `3px solid ${team.primaryColor}` }}
+        >
+          {/* Avatar */}
+          <div
+            className="w-20 h-20 rounded-full flex items-center justify-center text-2xl font-display"
+            style={{
+              background: `${team.primaryColor}22`,
+              border: `3px solid ${team.primaryColor}55`,
+              color: team.primaryColor,
+            }}
+          >
+            {initials}
+          </div>
+
+          <div className="text-center">
+            <p className="font-heading font-bold text-white text-base leading-tight">{player.name}</p>
+            <p className="text-gray-500 text-xs mt-0.5">{team.shortName} · #{player.jerseyNumber}</p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className={cn("text-xs px-2 py-0.5 rounded-full border font-heading", roleColor[player.role] ?? "text-gray-400 bg-gray-500/10 border-gray-500/20")}>
+              {player.role}
+            </span>
+            <span className="text-xs text-gray-600 font-heading">{player.nationality}</span>
+          </div>
+
+          {player.auctionPrice && (
+            <div className="text-ipl-gold text-xs font-mono font-semibold">
+              ₹{player.auctionPrice} Cr
+            </div>
+          )}
+
+          <p className="text-xs text-gray-600 mt-auto">Click to see stats →</p>
+        </div>
+
+        {/* Back */}
+        <div className="flip-card-back ipl-card p-4" style={{ borderTop: `3px solid ${team.primaryColor}` }}>
+          <div className="flex items-center justify-between mb-3">
+            <p className="font-heading font-bold text-white text-sm">{player.shortName}</p>
+            <span className="text-xs text-gray-500 font-heading">{player.role}</span>
+          </div>
+
+          {/* Batting Stats */}
+          <div className="mb-3">
+            <p className="text-xs font-heading uppercase tracking-wider text-gray-600 mb-1.5">Batting</p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {[
+                { label: "Runs", val: player.battingStats.runs.toLocaleString() },
+                { label: "Avg", val: player.battingStats.average.toFixed(1) },
+                { label: "SR", val: player.battingStats.strikeRate.toFixed(1) },
+                { label: "50s", val: player.battingStats.fifties },
+                { label: "100s", val: player.battingStats.hundreds },
+                { label: "6s", val: player.battingStats.sixes },
+              ].map((s) => (
+                <div key={s.label} className="bg-ipl-dark rounded-lg p-1.5 text-center">
+                  <p className="text-xs text-gray-600 font-heading">{s.label}</p>
+                  <p className="text-white font-mono text-xs font-semibold">{s.val}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Bowling Stats (if bowler/all-rounder) */}
+          {player.bowlingStats.wickets > 0 && (
+            <div>
+              <p className="text-xs font-heading uppercase tracking-wider text-gray-600 mb-1.5">Bowling</p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { label: "Wkts", val: player.bowlingStats.wickets },
+                  { label: "Eco", val: player.bowlingStats.economy.toFixed(2) },
+                  { label: "Best", val: player.bowlingStats.bestBowling },
+                ].map((s) => (
+                  <div key={s.label} className="bg-ipl-dark rounded-lg p-1.5 text-center">
+                    <p className="text-xs text-gray-600 font-heading">{s.label}</p>
+                    <p className="text-white font-mono text-xs font-semibold">{s.val}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <p className="text-xs text-gray-600 mt-2 text-center">{player.battingStats.matches} matches</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function PlayersPage() {
+  const [search, setSearch] = useState("");
+  const [selectedTeam, setSelectedTeam] = useState("all");
+  const [selectedRole, setSelectedRole] = useState<typeof ROLES[number]>("All");
+  const [sortBy, setSortBy] = useState<"runs" | "wickets" | "matches">("runs");
+
+  const filtered = useMemo(() => {
+    return SAMPLE_PLAYERS
+      .filter((p) => {
+        if (selectedTeam !== "all" && p.team !== selectedTeam) return false;
+        if (selectedRole !== "All" && p.role !== selectedRole) return false;
+        if (search && !p.name.toLowerCase().includes(search.toLowerCase())) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortBy === "runs") return b.battingStats.runs - a.battingStats.runs;
+        if (sortBy === "wickets") return b.bowlingStats.wickets - a.bowlingStats.wickets;
+        return b.battingStats.matches - a.battingStats.matches;
+      });
+  }, [search, selectedTeam, selectedRole, sortBy]);
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-12">
+      {/* Header */}
+      <div className="flex items-start gap-4 mb-8">
+        <div className="p-2.5 rounded-xl bg-purple-500/20 text-purple-400">
+          <Users className="w-5 h-5" />
+        </div>
+        <div>
+          <h1 className="font-display text-5xl text-white">PLAYERS</h1>
+          <p className="text-gray-500 text-sm mt-1">Click any card to flip and see detailed stats</p>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="ipl-card p-4 mb-8 flex flex-wrap gap-3">
+        {/* Search */}
+        <div className="relative flex-1 min-w-48">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+          <input
+            type="text"
+            placeholder="Search player..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-9 pr-3 py-2 bg-ipl-dark border border-ipl-dark-border rounded-lg text-sm text-white placeholder-gray-600 focus:border-ipl-gold/40 outline-none"
+          />
+        </div>
+
+        {/* Team Filter */}
+        <select
+          value={selectedTeam}
+          onChange={(e) => setSelectedTeam(e.target.value)}
+          className="px-3 py-2 bg-ipl-dark border border-ipl-dark-border rounded-lg text-sm text-white focus:border-ipl-gold/40 outline-none"
+        >
+          <option value="all">All Teams</option>
+          {IPL_TEAMS.map((t) => (
+            <option key={t.id} value={t.id}>{t.shortName}</option>
+          ))}
+        </select>
+
+        {/* Role Filter */}
+        <div className="flex gap-1.5">
+          {ROLES.map((role) => (
+            <button
+              key={role}
+              onClick={() => setSelectedRole(role)}
+              className={cn(
+                "px-3 py-2 rounded-lg text-xs font-heading transition-all",
+                selectedRole === role
+                  ? "bg-ipl-gold/20 text-ipl-gold border border-ipl-gold/30"
+                  : "text-gray-500 border border-ipl-dark-border hover:text-white"
+              )}
+            >
+              {role}
+            </button>
+          ))}
+        </div>
+
+        {/* Sort */}
+        <div className="flex items-center gap-2">
+          <SlidersHorizontal className="w-3.5 h-3.5 text-gray-500" />
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+            className="px-3 py-2 bg-ipl-dark border border-ipl-dark-border rounded-lg text-xs text-gray-400 focus:border-ipl-gold/40 outline-none"
+          >
+            <option value="runs">Sort: Runs</option>
+            <option value="wickets">Sort: Wickets</option>
+            <option value="matches">Sort: Matches</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Count */}
+      <p className="text-gray-500 text-sm mb-5 font-heading">
+        Showing <span className="text-white font-semibold">{filtered.length}</span> players
+      </p>
+
+      {/* Cards Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+        {filtered.map((player) => (
+          <PlayerCard key={player.id} player={player} />
+        ))}
+      </div>
+
+      {filtered.length === 0 && (
+        <div className="text-center py-20 text-gray-600">
+          <Users className="w-10 h-10 mx-auto mb-3 opacity-30" />
+          <p className="font-heading">No players found</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+================
+File: src/app/schedule/page.tsx
+================
+"use client";
+import { useState } from "react";
+import { Calendar, Zap, Clock, CheckCircle, MapPin } from "lucide-react";
+import { IPL_TEAMS } from "@/data/teams";
+import { IPL_VENUES } from "@/data/venues";
+import { cn } from "@/lib/utils";
+
+const MATCHES = [
+  { id: "1", num: 1, date: "2025-03-22", time: "19:30", team1: "csk", team2: "rcb", venue: "chepauk", status: "completed", result: "CSK won by 13 runs", score1: "182/5", score2: "169/8" },
+  { id: "2", num: 2, date: "2025-03-23", time: "15:30", team1: "mi", team2: "kkr", venue: "wankhede", status: "completed", result: "MI won by 5 wickets", score1: "202/5", score2: "201/7" },
+  { id: "3", num: 3, date: "2025-03-24", time: "19:30", team1: "srh", team2: "rr", venue: "rajiv-gandhi", status: "completed", result: "RR won by 22 runs", score1: "155/8", score2: "177/4" },
+  { id: "4", num: 4, date: "2025-03-25", time: "19:30", team1: "dc", team2: "gt", venue: "arun-jaitley", status: "completed", result: "DC won by 7 wickets", score1: "184/3", score2: "183/7" },
+  { id: "5", num: 5, date: "2025-03-26", time: "19:30", team1: "pbks", team2: "lsg", venue: "pca-mohali", status: "completed", result: "PBKS won by 4 wickets", score1: "196/6", score2: "195/9" },
+  { id: "6", num: 6, date: "2025-03-28", time: "19:30", team1: "rcb", team2: "mi", venue: "chinnaswamy", status: "live", result: "RCB 87/3 (11.2 ov)", score1: "87/3", score2: "" },
+  { id: "7", num: 7, date: "2025-03-29", time: "19:30", team1: "kkr", team2: "srh", venue: "eden-gardens", status: "upcoming" },
+  { id: "8", num: 8, date: "2025-03-30", time: "15:30", team1: "csk", team2: "dc", venue: "chepauk", status: "upcoming" },
+  { id: "9", num: 9, date: "2025-03-30", time: "19:30", team1: "gt", team2: "rr", venue: "narendra-modi", status: "upcoming" },
+  { id: "10", num: 10, date: "2025-03-31", time: "19:30", team1: "mi", team2: "pbks", venue: "wankhede", status: "upcoming" },
+];
+
+type TabType = "all" | "upcoming" | "completed" | "live";
+
+export default function SchedulePage() {
+  const [tab, setTab] = useState<TabType>("all");
+
+  const filtered = MATCHES.filter((m) => tab === "all" || m.status === tab);
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-12">
+      {/* Header */}
+      <div className="flex items-start gap-4 mb-8">
+        <div className="p-2.5 rounded-xl bg-blue-500/20 text-blue-400">
+          <Calendar className="w-5 h-5" />
+        </div>
+        <div>
+          <h1 className="font-display text-5xl text-white">SCHEDULE</h1>
+          <p className="text-gray-500 text-sm mt-1">IPL 2025 · All {MATCHES.length} matches</p>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-2 mb-6 flex-wrap">
+        {(["all", "live", "upcoming", "completed"] as TabType[]).map((t) => {
+          const count = t === "all" ? MATCHES.length : MATCHES.filter((m) => m.status === t).length;
+          return (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={cn(
+                "px-4 py-2 rounded-lg font-heading text-sm font-semibold capitalize flex items-center gap-1.5 transition-all",
+                tab === t
+                  ? "bg-ipl-gold/20 text-ipl-gold border border-ipl-gold/30"
+                  : "text-gray-500 hover:text-white bg-ipl-dark-card border border-ipl-dark-border"
+              )}
+            >
+              {t === "live" && <Zap className="w-3 h-3 animate-pulse text-red-400" />}
+              {t.charAt(0).toUpperCase() + t.slice(1)}
+              <span className="text-xs opacity-60">({count})</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Match Cards */}
+      <div className="space-y-3">
+        {filtered.map((match) => {
+          const t1 = IPL_TEAMS.find((t) => t.id === match.team1)!;
+          const t2 = IPL_TEAMS.find((t) => t.id === match.team2)!;
+          const venue = IPL_VENUES.find((v) => v.id === match.venue);
+
+          return (
+            <div
+              key={match.id}
+              className={cn(
+                "ipl-card p-4 transition-all",
+                match.status === "live" && "border-red-500/40 glow-gold"
+              )}
+            >
+              <div className="flex items-center gap-4 flex-wrap">
+                {/* Match number & date */}
+                <div className="text-center w-16 shrink-0">
+                  <p className="text-xs text-gray-600 font-heading">MATCH</p>
+                  <p className="font-display text-2xl text-white">{match.num}</p>
+                  <p className="text-xs text-gray-600">{new Date(match.date).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</p>
+                </div>
+
+                <div className="w-px bg-ipl-dark-border self-stretch hidden sm:block" />
+
+                {/* Teams */}
+                <div className="flex-1 flex items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-display" style={{ background: `${t1.primaryColor}22`, border: `1.5px solid ${t1.primaryColor}55`, color: t1.primaryColor }}>
+                      {t1.shortName.slice(0, 2)}
+                    </div>
+                    <div>
+                      <p className="font-heading font-semibold text-white text-sm">{t1.shortName}</p>
+                      {match.score1 && <p className="font-mono text-xs text-gray-400">{match.score1}</p>}
+                    </div>
+                  </div>
+
+                  <span className="font-display text-lg text-gray-600">vs</span>
+
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-display" style={{ background: `${t2.primaryColor}22`, border: `1.5px solid ${t2.primaryColor}55`, color: t2.primaryColor }}>
+                      {t2.shortName.slice(0, 2)}
+                    </div>
+                    <div>
+                      <p className="font-heading font-semibold text-white text-sm">{t2.shortName}</p>
+                      {match.score2 && <p className="font-mono text-xs text-gray-400">{match.score2}</p>}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Venue + Time */}
+                <div className="text-right shrink-0">
+                  {venue && (
+                    <p className="text-xs text-gray-600 flex items-center gap-1 justify-end">
+                      <MapPin className="w-3 h-3" />
+                      {venue.shortName}
+                    </p>
+                  )}
+                  <p className="text-xs text-gray-500 flex items-center gap-1 justify-end mt-0.5">
+                    <Clock className="w-3 h-3" />
+                    {match.time} IST
+                  </p>
+                </div>
+
+                {/* Status Badge */}
+                <div className="shrink-0">
+                  {match.status === "live" && (
+                    <span className="px-2.5 py-1 rounded-full bg-red-500/20 border border-red-500/30 text-red-400 text-xs font-heading flex items-center gap-1">
+                      <Zap className="w-2.5 h-2.5 animate-pulse" /> LIVE
+                    </span>
+                  )}
+                  {match.status === "completed" && (
+                    <div className="text-right">
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-heading flex items-center gap-1">
+                        <CheckCircle className="w-2.5 h-2.5" /> Done
+                      </span>
+                      {match.result && (
+                        <p className="text-xs text-gray-500 mt-1 max-w-36 text-right">{match.result}</p>
+                      )}
+                    </div>
+                  )}
+                  {match.status === "upcoming" && (
+                    <span className="px-2.5 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-heading">
+                      Upcoming
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+================
+File: src/app/standings/page.tsx
+================
+"use client";
+import { useState } from "react";
+import { Trophy, TrendingUp, Info, RefreshCw } from "lucide-react";
+import { IPL_TEAMS } from "@/data/teams";
+import { calculateNRR } from "@/lib/cricketdata";
+import { formatNRR, nrrColor, getQualificationColor, getFormColor, cn } from "@/lib/utils";
+import type { MatchResult } from "@/types";
+
+// Demo standings data — replace with live API via useStandings() hook
+const STANDINGS = [
+  { teamId: "mi",   p: 12, w: 9, l: 2, nr: 1, pts: 19, rf: 2180, of: 119.3, ra: 2050, oa: 120,   form: ["W","W","L","W","W"] as MatchResult[], status: "qualified" },
+  { teamId: "csk",  p: 12, w: 8, l: 3, nr: 1, pts: 17, rf: 2120, of: 120,   ra: 2060, oa: 118.4, form: ["W","L","W","W","W"] as MatchResult[], status: "qualified" },
+  { teamId: "rcb",  p: 12, w: 7, l: 4, nr: 1, pts: 15, rf: 2090, of: 120,   ra: 2070, oa: 119,   form: ["W","W","W","L","W"] as MatchResult[], status: "in-contention" },
+  { teamId: "kkr",  p: 12, w: 7, l: 5, nr: 0, pts: 14, rf: 2060, of: 120,   ra: 2055, oa: 120,   form: ["L","W","W","W","L"] as MatchResult[], status: "in-contention" },
+  { teamId: "srh",  p: 12, w: 6, l: 5, nr: 1, pts: 13, rf: 2100, of: 120,   ra: 2090, oa: 118,   form: ["W","L","W","L","W"] as MatchResult[], status: "in-contention" },
+  { teamId: "rr",   p: 12, w: 5, l: 6, nr: 1, pts: 11, rf: 2010, of: 120,   ra: 2040, oa: 120,   form: ["L","W","L","W","L"] as MatchResult[], status: "in-contention" },
+  { teamId: "dc",   p: 12, w: 5, l: 7, nr: 0, pts: 10, rf: 1980, of: 120,   ra: 2020, oa: 118,   form: ["L","L","W","L","W"] as MatchResult[], status: "in-contention" },
+  { teamId: "pbks", p: 12, w: 4, l: 7, nr: 1, pts: 9,  rf: 1960, of: 120,   ra: 2010, oa: 120,   form: ["W","L","L","L","W"] as MatchResult[], status: "eliminated" },
+  { teamId: "gt",   p: 12, w: 3, l: 8, nr: 1, pts: 7,  rf: 1900, of: 120,   ra: 2030, oa: 116,   form: ["L","L","W","L","L"] as MatchResult[], status: "eliminated" },
+  { teamId: "lsg",  p: 12, w: 2, l: 9, nr: 1, pts: 5,  rf: 1840, of: 120,   ra: 2050, oa: 114,   form: ["L","L","L","W","L"] as MatchResult[], status: "eliminated" },
+];
+
+const STATUS_LABEL: Record<string, string> = {
+  qualified: "Qualified",
+  "in-contention": "In Contention",
+  eliminated: "Eliminated",
+};
+
+export default function StandingsPage() {
+  const [hoveredRow, setHoveredRow] = useState<string | null>(null);
+
+  const rows = STANDINGS.map((row) => ({
+    ...row,
+    team: IPL_TEAMS.find((t) => t.id === row.teamId)!,
+    nrr: calculateNRR(row.rf, row.of, row.ra, row.oa),
+  })).sort((a, b) => b.pts - a.pts || b.nrr - a.nrr);
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 py-12">
+      {/* Header */}
+      <div className="flex items-start justify-between mb-8 flex-wrap gap-4">
+        <div>
+          <div className="flex items-center gap-3 mb-2">
+            <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-400">
+              <Trophy className="w-5 h-5" />
+            </div>
+            <h1 className="font-display text-5xl text-white">POINTS TABLE</h1>
+          </div>
+          <p className="text-gray-500 text-sm">IPL 2025 · Updated live every 60 seconds</p>
+        </div>
+        <button className="flex items-center gap-2 px-4 py-2 rounded-lg bg-ipl-dark-card border border-ipl-dark-border text-gray-400 text-sm hover:text-white hover:border-white/20 transition-all">
+          <RefreshCw className="w-3.5 h-3.5" />
+          Refresh
+        </button>
+      </div>
+
+      {/* Legend */}
+      <div className="flex flex-wrap gap-3 mb-6">
+        {Object.entries(STATUS_LABEL).map(([key, label]) => (
+          <div key={key} className={cn("flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-heading", getQualificationColor(key))}>
+            <div className="w-1.5 h-1.5 rounded-full bg-current" />
+            {label}
+          </div>
+        ))}
+        <div className="flex items-center gap-1.5 ml-auto text-xs text-gray-600">
+          <Info className="w-3 h-3" />
+          Top 4 qualify for playoffs
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="ipl-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-ipl-dark-border">
+                <th className="text-left px-4 py-3 text-xs font-heading uppercase tracking-wider text-gray-500 w-8">#</th>
+                <th className="text-left px-4 py-3 text-xs font-heading uppercase tracking-wider text-gray-500">Team</th>
+                <th className="text-center px-3 py-3 text-xs font-heading uppercase tracking-wider text-gray-500">P</th>
+                <th className="text-center px-3 py-3 text-xs font-heading uppercase tracking-wider text-gray-500">W</th>
+                <th className="text-center px-3 py-3 text-xs font-heading uppercase tracking-wider text-gray-500">L</th>
+                <th className="text-center px-3 py-3 text-xs font-heading uppercase tracking-wider text-gray-500">NR</th>
+                <th className="text-center px-3 py-3 text-xs font-heading uppercase tracking-wider text-gray-500">NRR</th>
+                <th className="text-center px-3 py-3 text-xs font-heading uppercase tracking-wider text-gray-500">Form</th>
+                <th className="text-center px-4 py-3 text-xs font-heading uppercase tracking-wider text-gray-500">PTS</th>
+                <th className="text-center px-4 py-3 text-xs font-heading uppercase tracking-wider text-gray-500">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, idx) => (
+                <tr
+                  key={row.teamId}
+                  onMouseEnter={() => setHoveredRow(row.teamId)}
+                  onMouseLeave={() => setHoveredRow(null)}
+                  className={cn(
+                    "border-b border-ipl-dark-border transition-colors",
+                    hoveredRow === row.teamId ? "bg-white/3" : "",
+                    idx < 4 ? "border-l-2 border-l-ipl-gold/40" : ""
+                  )}
+                >
+                  {/* Rank */}
+                  <td className="px-4 py-4">
+                    <span className={cn(
+                      "w-7 h-7 rounded-full flex items-center justify-center text-xs font-heading font-bold",
+                      idx < 4 ? "bg-ipl-gold/20 text-ipl-gold" : "text-gray-600"
+                    )}>
+                      {idx + 1}
+                    </span>
+                  </td>
+
+                  {/* Team */}
+                  <td className="px-4 py-4">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-display text-white font-bold shrink-0"
+                        style={{
+                          backgroundColor: `${row.team.primaryColor}22`,
+                          border: `2px solid ${row.team.primaryColor}55`,
+                        }}
+                      >
+                        {row.team.shortName.slice(0, 2)}
+                      </div>
+                      <div>
+                        <p className="text-white font-heading font-semibold text-sm">{row.team.name}</p>
+                        <p className="text-gray-600 text-xs">{row.team.city}</p>
+                      </div>
+                    </div>
+                  </td>
+
+                  {/* Stats */}
+                  <td className="text-center px-3 py-4 text-sm text-gray-400 font-mono">{row.p}</td>
+                  <td className="text-center px-3 py-4 text-sm text-emerald-400 font-mono font-semibold">{row.w}</td>
+                  <td className="text-center px-3 py-4 text-sm text-red-400 font-mono font-semibold">{row.l}</td>
+                  <td className="text-center px-3 py-4 text-sm text-gray-500 font-mono">{row.nr}</td>
+
+                  {/* NRR */}
+                  <td className="text-center px-3 py-4">
+                    <div className="flex flex-col items-center gap-1">
+                      <span className={cn("font-mono text-sm font-semibold", nrrColor(row.nrr))}>
+                        {formatNRR(row.nrr)}
+                      </span>
+                      <div className="w-16 h-1 rounded-full bg-ipl-dark overflow-hidden">
+                        <div
+                          className={cn("h-full rounded-full", row.nrr >= 0 ? "bg-emerald-500" : "bg-red-500")}
+                          style={{ width: `${Math.min(Math.abs(row.nrr) * 80 + 20, 100)}%`, marginLeft: row.nrr < 0 ? `${100 - Math.min(Math.abs(row.nrr) * 80 + 20, 100)}%` : "0" }}
+                        />
+                      </div>
+                    </div>
+                  </td>
+
+                  {/* Form */}
+                  <td className="px-3 py-4">
+                    <div className="flex items-center justify-center gap-1">
+                      {row.form.map((r, i) => (
+                        <span
+                          key={i}
+                          className={cn("w-5 h-5 rounded-full text-xs flex items-center justify-center font-heading font-bold", getFormColor(r))}
+                        >
+                          {r}
+                        </span>
+                      ))}
+                    </div>
+                  </td>
+
+                  {/* Points */}
+                  <td className="text-center px-4 py-4">
+                    <span className={cn(
+                      "font-display text-2xl",
+                      idx < 4 ? "text-ipl-gold" : "text-white"
+                    )}>
+                      {row.pts}
+                    </span>
+                  </td>
+
+                  {/* Status */}
+                  <td className="text-center px-4 py-4">
+                    <span className={cn("px-2.5 py-1 rounded-full text-xs font-heading border", getQualificationColor(row.status))}>
+                      {STATUS_LABEL[row.status]}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* NRR Explainer */}
+      <div className="mt-6 p-4 rounded-xl bg-ipl-dark-card border border-ipl-dark-border flex gap-3">
+        <TrendingUp className="w-4 h-4 text-ipl-gold shrink-0 mt-0.5" />
+        <div>
+          <p className="text-sm font-heading font-semibold text-white mb-1">What is Net Run Rate?</p>
+          <p className="text-xs text-gray-500 leading-relaxed">
+            NRR = (Total runs scored ÷ Total overs faced) − (Total runs conceded ÷ Total overs bowled).
+            When teams are level on points, NRR is the tiebreaker for playoff qualification.
+            Use the <a href="/nrr-calculator" className="text-ipl-gold hover:underline">NRR Calculator</a> to simulate how your team can improve their NRR.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+================
+File: src/app/teams/page.tsx
+================
+import Link from "next/link";
+import { Shield, Trophy, MapPin, Users } from "lucide-react";
+import { IPL_TEAMS } from "@/data/teams";
+
+export const metadata = {
+  title: "IPL Teams 2025 | IPL Universe",
+};
+
+export default function TeamsPage() {
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-12">
+      <div className="flex items-start gap-4 mb-10">
+        <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400">
+          <Shield className="w-5 h-5" />
+        </div>
+        <div>
+          <h1 className="font-display text-5xl text-white">IPL TEAMS</h1>
+          <p className="text-gray-500 text-sm mt-1">{IPL_TEAMS.length} franchises competing in IPL 2025</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        {IPL_TEAMS.map((team) => (
+          <Link
+            key={team.id}
+            href={`/teams/${team.id}`}
+            className="ipl-card p-5 group overflow-hidden relative"
+          >
+            {/* Background color blob */}
+            <div
+              className="absolute top-0 right-0 w-24 h-24 rounded-full opacity-10 translate-x-8 -translate-y-8 group-hover:opacity-20 transition-opacity"
+              style={{ background: team.primaryColor }}
+            />
+
+            {/* Team Identity */}
+            <div className="flex items-center gap-3 mb-4">
+              <div
+                className="w-14 h-14 rounded-xl flex items-center justify-center text-xl font-display shrink-0"
+                style={{
+                  background: `${team.primaryColor}22`,
+                  border: `2px solid ${team.primaryColor}55`,
+                  color: team.primaryColor,
+                }}
+              >
+                {team.shortName.slice(0, 2)}
+              </div>
+              <div>
+                <p className="font-heading font-bold text-white leading-tight">{team.name}</p>
+                <p className="text-xs text-gray-500 flex items-center gap-1 mt-0.5">
+                  <MapPin className="w-3 h-3" />
+                  {team.city}
+                </p>
+              </div>
+            </div>
+
+            {/* Stats */}
+            <div className="grid grid-cols-2 gap-2 mb-4">
+              <div className="bg-ipl-dark rounded-lg p-2.5">
+                <p className="text-xs text-gray-600 font-heading">Captain</p>
+                <p className="text-white text-xs font-semibold mt-0.5 truncate">{team.captain}</p>
+              </div>
+              <div className="bg-ipl-dark rounded-lg p-2.5">
+                <p className="text-xs text-gray-600 font-heading">Coach</p>
+                <p className="text-white text-xs font-semibold mt-0.5 truncate">{team.coach}</p>
+              </div>
+            </div>
+
+            {/* Titles */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                {team.titlesWon.length > 0 ? (
+                  <>
+                    {Array.from({ length: Math.min(team.titlesWon.length, 5) }).map((_, i) => (
+                      <Trophy key={i} className="w-3.5 h-3.5 text-ipl-gold" />
+                    ))}
+                    {team.titlesWon.length > 5 && (
+                      <span className="text-xs text-ipl-gold font-mono">+{team.titlesWon.length - 5}</span>
+                    )}
+                    <span className="text-xs text-gray-500 font-heading ml-1">
+                      {team.titlesWon.length} title{team.titlesWon.length !== 1 ? "s" : ""}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-xs text-gray-600 font-heading">No titles yet</span>
+                )}
+              </div>
+              <span className="text-xs text-gray-700 font-heading">Est. {team.founded}</span>
+            </div>
+
+            {/* Home Ground */}
+            <div className="mt-3 pt-3 border-t border-ipl-dark-border">
+              <p className="text-xs text-gray-600 flex items-center gap-1">
+                <Users className="w-3 h-3" />
+                {team.homeGround}
+              </p>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+================
+File: src/app/venues/page.tsx
+================
+import { MapPin } from "lucide-react";
+import { IPL_VENUES } from "@/data/venues";
+import { IPL_TEAMS } from "@/data/teams";
+import VenueMapWrapper from "@/components/venues/VenueMapWrapper";
+
+export const metadata = {
+  title: "IPL Venues Map | IPL Universe",
+  description: "Explore all IPL cricket grounds on an interactive India map",
+};
+
+export default function VenuesPage() {
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-12">
+      {/* Header */}
+      <div className="flex items-start gap-4 mb-8">
+        <div className="p-2.5 rounded-xl bg-teal-500/20 text-teal-400">
+          <MapPin className="w-5 h-5" />
+        </div>
+        <div>
+          <h1 className="font-display text-5xl text-white">VENUES MAP</h1>
+          <p className="text-gray-500 text-sm mt-1">
+            {IPL_VENUES.length} IPL grounds across India — click a marker to explore match history
+          </p>
+        </div>
+      </div>
+
+      {/* Map - We call the Wrapper which handles the dynamic loading */}
+      <div className="ipl-card overflow-hidden mb-8" style={{ height: "580px" }}>
+        <VenueMapWrapper venues={IPL_VENUES} teams={IPL_TEAMS} />
+      </div>
+
+      {/* Venue Cards Grid */}
+      <h2 className="font-display text-3xl text-white mb-5">ALL VENUES</h2>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {IPL_VENUES.map((venue) => {
+          const homeTeam = IPL_TEAMS.find((t) => t.id === venue.homeTeam);
+          return (
+            <div key={venue.id} className="ipl-card p-5">
+              <div className="flex items-start justify-between mb-3">
+                <div>
+                  <h3 className="font-heading font-semibold text-white text-sm leading-tight">{venue.name}</h3>
+                  <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
+                    <MapPin className="w-3 h-3" />
+                    {venue.city}, {venue.state}
+                  </p>
+                </div>
+                {homeTeam && (
+                  <div
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-display text-white shrink-0"
+                    style={{ backgroundColor: `${homeTeam.primaryColor}33`, border: `1.5px solid ${homeTeam.primaryColor}66` }}
+                  >
+                    {homeTeam.shortName.slice(0, 2)}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                {[
+                  { label: "Capacity", value: venue.capacity.toLocaleString() },
+                  { label: "Matches", value: venue.stats.totalMatches },
+                  { label: "Avg 1st Inn", value: venue.stats.avgFirstInningsScore },
+                  { label: "Avg 2nd Inn", value: venue.stats.avgSecondInningsScore },
+                ].map((s) => (
+                  <div key={s.label} className="bg-ipl-dark rounded-lg p-2.5">
+                    <p className="text-xs text-gray-600 font-heading">{s.label}</p>
+                    <p className="text-white font-mono text-sm font-semibold mt-0.5">{s.value}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-gray-600">Est. {venue.established}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-emerald-400 font-heading">Bat 1st: {venue.stats.battingFirst}W</span>
+                  <span className="text-rose-400 font-heading">Field 1st: {venue.stats.fieldingFirst}W</span>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+================
+File: src/app/globals.css
+================
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ipl-gold: #D4AF37;
+}
+
+body {
+  background-color: #050505;
+  color: white;
+  overflow-x: hidden;
+}
+
+/* Glass UI Cards */
+.ipl-card {
+  @apply bg-[#111116] border border-[#21212B] rounded-2xl transition-all duration-300 hover:border-[#D4AF37]/30 hover:shadow-[0_0_20px_-5px_rgba(212,175,55,0.1)];
+}
+
+.text-gradient-gold {
+  @apply bg-gradient-to-b from-[#FFF5D1] via-[#D4AF37] to-[#8A6D3B] bg-clip-text text-transparent;
+}
+
+/* Custom modern scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: #2A2A38;
+  border-radius: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #050505;
+}
+
+/* Fixes the 3D Profile Flip Cards from overlapping content */
+.flip-card {
+  perspective: 1000px;
+}
+.flip-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  transform-style: preserve-3d;
+}
+.flipped {
+  transform: rotateY(180deg);
+}
+.flip-card-front, .flip-card-back {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.flip-card-back {
+  transform: rotateY(180deg);
+}
+
+/* Hall of fame timeline container */
+.timeline-track {
+  scrollbar-width: thin;
+}
+
+================
+File: src/app/layout.tsx
+================
+import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
+import { Barlow_Condensed, DM_Sans, JetBrains_Mono } from "next/font/google";
+import "./globals.css";
+
+const barlow = Barlow_Condensed({ 
+  subsets: ["latin"], 
+  weight: ["400", "700"], 
+  variable: "--font-barlow" 
+});
+
+const dmSans = DM_Sans({ 
+  subsets: ["latin"], 
+  variable: "--font-dm" 
+});
+
+const jetbrains = JetBrains_Mono({ 
+  subsets: ["latin"], 
+  variable: "--font-mono" 
+});
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={`${barlow.variable} ${dmSans.variable} ${jetbrains.variable}`}>
+      <body className="bg-[#050505] text-white antialiased font-heading tracking-wide">
+        <Navbar />
+        <main>{children}</main>
+        <Footer />
+      </body>
+    </html>
+  );
+}
+
+================
+File: src/app/page.tsx
+================
+import Link from "next/link";
+import { Trophy, Map, Users, Calculator, ChevronRight, TrendingUp, Star, Zap } from "lucide-react";
+import { IPL_HISTORY } from "@/data/historical";
+import { IPL_TEAMS } from "@/data/teams";
+
+const latestSeason = IPL_HISTORY[IPL_HISTORY.length - 1];
+
+const FEATURES = [
+  {
+    icon: Trophy,
+    title: "Live Points Table",
+    desc: "Real-time standings with NRR, form guide, and playoff qualification tracker.",
+    href: "/standings",
+    color: "from-amber-500/20 to-amber-600/5 border-amber-500/20",
+    iconColor: "text-amber-400",
+  },
+  {
+    icon: Map,
+    title: "Interactive Venue Map",
+    desc: "Explore all IPL grounds on an India map. Click a venue to see match history, win rates, and records.",
+    href: "/venues",
+    color: "from-teal-500/20 to-teal-600/5 border-teal-500/20",
+    iconColor: "text-teal-400",
+  },
+  {
+    icon: Users,
+    title: "Player Cards",
+    desc: "Flip-card profiles for every IPL player — batting, bowling stats, auction price & more.",
+    href: "/players",
+    color: "from-purple-500/20 to-purple-600/5 border-purple-500/20",
+    iconColor: "text-purple-400",
+  },
+  {
+    icon: Calculator,
+    title: "NRR Calculator",
+    desc: "Calculate exactly what margin your team needs to qualify. Run scenario simulations.",
+    href: "/nrr-calculator",
+    color: "from-rose-500/20 to-rose-600/5 border-rose-500/20",
+    iconColor: "text-rose-400",
+  },
+  {
+    icon: TrendingUp,
+    title: "Head-to-Head",
+    desc: "Compare any two teams — win ratios, historical encounters, key player matchups.",
+    href: "/head-to-head",
+    color: "from-blue-500/20 to-blue-600/5 border-blue-500/20",
+    iconColor: "text-blue-400",
+  },
+  {
+    icon: Star,
+    title: "Hall of Fame",
+    desc: "Every IPL season from 2008–2025. Orange Cap, Purple Cap, finals, records.",
+    href: "/hall-of-fame",
+    color: "from-green-500/20 to-green-600/5 border-green-500/20",
+    iconColor: "text-green-400",
+  },
+];
+
+export default function HomePage() {
+  return (
+    <div className="overflow-x-hidden">
+      {/* ── Hero ─────────────────────────────────────────────────────────── */}
+      <section className="relative min-h-[90vh] flex flex-col items-center justify-center text-center px-4 pt-20 pb-16">
+        {/* Background pitch graphic */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] rounded-full border border-ipl-gold/5" />
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full border border-ipl-gold/5" />
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] rounded-full border border-ipl-gold/8" />
+          <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-ipl-gold/30 to-transparent" />
+        </div>
+
+        <div className="relative z-10 animate-fade-up">
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-ipl-gold/10 border border-ipl-gold/30 text-ipl-gold text-sm font-heading mb-6">
+            <Zap className="w-3.5 h-3.5 animate-pulse" />
+            IPL 2025 Season Live
+          </div>
+
+          <h1 className="font-display text-7xl md:text-9xl leading-none mb-4">
+            <span className="text-gradient-gold">IPL</span>
+            <br />
+            <span className="text-white">UNIVERSE</span>
+          </h1>
+
+          <p className="text-gray-400 text-lg md:text-xl max-w-xl mx-auto mb-8 font-body leading-relaxed">
+            The ultimate cricket analytics hub — live scores, points table,
+            venue map, player cards, and NRR scenarios, all in one place.
+          </p>
+
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Link
+              href="/standings"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-ipl-gold text-black font-heading font-semibold text-base hover:bg-ipl-gold-light transition-colors"
+            >
+              <Trophy className="w-4 h-4" />
+              View Points Table
+            </Link>
+            <Link
+              href="/venues"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white/5 border border-white/10 text-white font-heading font-medium text-base hover:bg-white/10 transition-colors"
+            >
+              <Map className="w-4 h-4" />
+              Explore Venues
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ── 2025 Champion Banner ─────────────────────────────────────────── */}
+      <section className="max-w-7xl mx-auto px-4 mb-16">
+        <div className="relative rounded-2xl overflow-hidden bg-gradient-to-r from-red-950/60 via-red-900/40 to-red-950/60 border border-red-500/30 p-6 md:p-8">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+            <div>
+              <p className="text-red-300 text-sm font-heading uppercase tracking-widest mb-1">
+                🏆 IPL 2025 Champions
+              </p>
+              <h2 className="font-display text-4xl md:text-5xl text-white">
+                Royal Challengers Bengaluru
+              </h2>
+              <p className="text-gray-400 text-sm mt-1">
+                {latestSeason.finalScore} · {latestSeason.finalVenue}
+              </p>
+            </div>
+            <div className="flex gap-6 text-center">
+              <div>
+                <p className="text-xs text-gray-500 font-heading uppercase">Orange Cap</p>
+                <p className="text-white font-heading font-semibold text-sm mt-1">{latestSeason.orangeCap}</p>
+              </div>
+              <div className="w-px bg-red-500/20" />
+              <div>
+                <p className="text-xs text-gray-500 font-heading uppercase">Purple Cap</p>
+                <p className="text-white font-heading font-semibold text-sm mt-1">{latestSeason.purpleCap}</p>
+              </div>
+              <div className="w-px bg-red-500/20" />
+              <div>
+                <p className="text-xs text-gray-500 font-heading uppercase">MVP</p>
+                <p className="text-white font-heading font-semibold text-sm mt-1">{latestSeason.mvp}</p>
+              </div>
+            </div>
+            <Link
+              href="/hall-of-fame"
+              className="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-red-500/20 border border-red-500/30 text-red-300 text-sm font-heading hover:bg-red-500/30 transition-colors"
+            >
+              Full History <ChevronRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Feature Grid ─────────────────────────────────────────────────── */}
+      <section className="max-w-7xl mx-auto px-4 mb-20">
+        <div className="text-center mb-10">
+          <h2 className="font-display text-5xl text-white mb-2">EXPLORE FEATURES</h2>
+          <p className="text-gray-500 font-body">Everything you need to follow IPL like a pro</p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {FEATURES.map((f) => (
+            <Link
+              key={f.href}
+              href={f.href}
+              className={`group ipl-card bg-gradient-to-br p-6 ${f.color}`}
+            >
+              <div className="flex items-start gap-4">
+                <div className={`p-2.5 rounded-xl bg-white/5 ${f.iconColor} group-hover:scale-110 transition-transform`}>
+                  <f.icon className="w-5 h-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-heading font-semibold text-white text-base mb-1 group-hover:text-ipl-gold transition-colors">
+                    {f.title}
+                  </h3>
+                  <p className="text-gray-500 text-sm leading-relaxed">{f.desc}</p>
+                </div>
+              </div>
+              <div className={`mt-4 text-xs font-heading uppercase tracking-wider ${f.iconColor} flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity`}>
+                Explore <ChevronRight className="w-3 h-3" />
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* ── All Teams ─────────────────────────────────────────────────────── */}
+      <section className="max-w-7xl mx-auto px-4 mb-20">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="font-display text-4xl text-white">IPL 2025 TEAMS</h2>
+          <Link href="/teams" className="text-ipl-gold text-sm font-heading hover:underline flex items-center gap-1">
+            All Teams <ChevronRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+          {IPL_TEAMS.map((team) => (
+            <Link
+              key={team.id}
+              href={`/teams/${team.id}`}
+              className="ipl-card p-4 flex flex-col items-center gap-2 text-center group"
+            >
+              <div
+                className="w-12 h-12 rounded-full flex items-center justify-center text-lg font-display text-white"
+                style={{ backgroundColor: `${team.primaryColor}33`, border: `2px solid ${team.primaryColor}66` }}
+              >
+                {team.shortName.slice(0, 2)}
+              </div>
+              <div>
+                <p className="font-heading font-semibold text-xs text-white group-hover:text-ipl-gold transition-colors">
+                  {team.shortName}
+                </p>
+                <p className="text-xs text-gray-600">{team.city}</p>
+              </div>
+              {team.titlesWon.length > 0 && (
+                <div className="flex items-center gap-0.5">
+                  {Array.from({ length: Math.min(team.titlesWon.length, 5) }).map((_, i) => (
+                    <Trophy key={i} className="w-2.5 h-2.5 text-ipl-gold" />
+                  ))}
+                  {team.titlesWon.length > 5 && (
+                    <span className="text-xs text-ipl-gold">+{team.titlesWon.length - 5}</span>
+                  )}
+                </div>
+              )}
+            </Link>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+================
+File: src/components/venues/VenueMap.tsx
+================
+"use client";
+
+import { useRef, useEffect, useState } from "react";
+import type { Venue, IPLTeam } from "@/types";
+
+interface VenueMapProps {
+  venues: Venue[];
+  teams: IPLTeam[];
+}
+
+export default function VenueMap({ venues, teams }: VenueMapProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<any>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    if (mapRef.current) return;
+
+    const init = async () => {
+      const L = (await import("leaflet")).default;
+      await import("leaflet/dist/leaflet.css");
+
+      // @ts-ignore
+      delete L.Icon.Default.prototype._getIconUrl;
+      L.Icon.Default.mergeOptions({
+        iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png",
+        iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png",
+        shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png",
+      });
+
+      if (!containerRef.current) return;
+      if ((containerRef.current as any)._leaflet_id) return;
+
+      const map = L.map(containerRef.current, {
+        center: [22.5, 80.5],
+        zoom: 5,
+        scrollWheelZoom: false,
+      });
+      mapRef.current = map;
+
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+        attribution: '&copy; OSM &copy; CARTO',
+        subdomains: "abcd",
+        maxZoom: 19,
+      }).addTo(map);
+
+      venues.forEach((venue) => {
+        const homeTeam = teams.find((t) => t.id === venue.homeTeam);
+        const color = homeTeam?.primaryColor ?? "#D4AF37";
+
+        const icon = L.divIcon({
+          className: "",
+          html: `<div style="width:34px;height:34px;border-radius:50%;background:${color}22;border:2.5px solid ${color};display:flex;align-items:center;justify-content:center;box-shadow:0 0 14px ${color}55;cursor:pointer;"><div style="width:9px;height:9px;border-radius:50%;background:${color}"></div></div>`,
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
+          popupAnchor: [0, -18],
+        });
+
+        const popupHtml = `<div style="background:#13131A;border:1px solid #2A2A38;border-radius:12px;padding:14px;min-width:230px;font-family:sans-serif;color:#fff;">
+          <div style="border-bottom:1px solid #2A2A38;padding-bottom:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:flex-start;">
+            <div>
+              <p style="font-weight:700;font-size:14px;margin:0 0 2px;">${venue.name}</p>
+              <p style="font-size:11px;color:#6b7280;margin:0;">${venue.city}, ${venue.state}</p>
+            </div>
+            ${homeTeam ? `<div style="background:${homeTeam.primaryColor}22;border:1.5px solid ${homeTeam.primaryColor}55;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:${homeTeam.primaryColor};flex-shrink:0;">${homeTeam.shortName.slice(0, 2)}</div>` : ""}
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px;">
+            <div style="background:#0A0A0F;border-radius:7px;padding:7px;"><p style="font-size:9px;color:#6b7280;margin:0 0 2px;text-transform:uppercase;">Capacity</p><p style="font-size:14px;font-weight:700;color:#fff;margin:0;">${venue.capacity.toLocaleString()}</p></div>
+            <div style="background:#0A0A0F;border-radius:7px;padding:7px;"><p style="font-size:9px;color:#6b7280;margin:0 0 2px;text-transform:uppercase;">IPL Matches</p><p style="font-size:14px;font-weight:700;color:#fff;margin:0;">${venue.stats.totalMatches}</p></div>
+            <div style="background:#0A0A0F;border-radius:7px;padding:7px;"><p style="font-size:9px;color:#6b7280;margin:0 0 2px;text-transform:uppercase;">Avg 1st Inn</p><p style="font-size:14px;font-weight:700;color:#fff;margin:0;">${venue.stats.avgFirstInningsScore}</p></div>
+            <div style="background:#0A0A0F;border-radius:7px;padding:7px;"><p style="font-size:9px;color:#6b7280;margin:0 0 2px;text-transform:uppercase;">Avg 2nd Inn</p><p style="font-size:14px;font-weight:700;color:#fff;margin:0;">${venue.stats.avgSecondInningsScore}</p></div>
+          </div>
+          <div style="display:flex;gap:7px;font-size:11px;margin-bottom:8px;">
+            <div style="flex:1;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.2);border-radius:7px;padding:5px 8px;color:#34d399;">Bat 1st: ${venue.stats.battingFirst}W</div>
+            <div style="flex:1;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);border-radius:7px;padding:5px 8px;color:#f87171;">Field 1st: ${venue.stats.fieldingFirst}W</div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:#6b7280;">
+            <span>Highest: <b style="color:#D4AF37;">${venue.stats.highestScore}</b></span>
+            <span>Lowest: <b style="color:#9ca3af;">${venue.stats.lowestScore}</b></span>
+            <span>Est. ${venue.established}</span>
+          </div>
+        </div>`;
+
+        L.marker([venue.latitude, venue.longitude], { icon })
+          .addTo(map)
+          .bindPopup(L.popup({ maxWidth: 280, className: "ipl-leaflet-popup" }).setContent(popupHtml));
+      });
+
+      setReady(true);
+    };
+
+    init().catch(console.error);
+
+    return () => {
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+      }
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="relative w-full h-full">
+      <style>{`
+        .ipl-leaflet-popup .leaflet-popup-content-wrapper{background:transparent!important;border:none!important;box-shadow:none!important;padding:0!important;}
+        .ipl-leaflet-popup .leaflet-popup-content{margin:0!important;}
+        .ipl-leaflet-popup .leaflet-popup-tip-container{display:none;}
+        .leaflet-container{background:#050505;}
+      `}</style>
+      <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
+      {ready && (
+        <div className="absolute bottom-4 left-4 z-[1000] bg-[#13131A]/90 backdrop-blur p-3 rounded-xl border border-[#2A2A38] hidden md:block">
+          <p className="text-[10px] font-heading uppercase tracking-widest text-gray-500 mb-2">IPL Venues</p>
+          <div className="space-y-1">
+            {venues.map((v) => {
+              const t = teams.find((tm) => tm.id === v.homeTeam);
+              return (
+                <div key={v.id} className="flex items-center gap-2 text-[11px] text-gray-300">
+                  <div className="w-2 h-2 rounded-full shrink-0" style={{ background: t?.primaryColor ?? "#D4AF37" }} />
+                  {v.shortName}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+================
+File: src/components/venues/VenueMapWrapper.tsx
+================
+"use client";
+
+import dynamic from "next/dynamic";
+import type { Venue, IPLTeam } from "@/types";
+
+// Must be inside a Client Component for ssr:false to work with Next.js App Router
+const Map = dynamic(() => import("./VenueMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="h-full w-full bg-[#0d1117] flex items-center justify-center">
+      <div className="flex flex-col items-center gap-3">
+        <div className="w-8 h-8 border-4 border-ipl-gold border-t-transparent rounded-full animate-spin" />
+        <p className="text-ipl-gold font-heading text-sm animate-pulse">
+          Loading Stadium Map...
+        </p>
+      </div>
+    </div>
+  ),
+});
+
+interface Props {
+  venues: Venue[];
+  teams: IPLTeam[];
+}
+
+export default function VenueMapWrapper({ venues, teams }: Props) {
+  return <Map venues={venues} teams={teams} />;
+}
+
+================
+File: src/components/Footer.tsx
+================
+import Link from "next/link";
+import { Trophy, Github, Twitter } from "lucide-react";
+
+export function Footer() {
+  return (
+    <footer className="border-t border-ipl-dark-border bg-ipl-dark-card mt-20">
+      <div className="max-w-7xl mx-auto px-4 py-10">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+          {/* Brand */}
+          <div className="md:col-span-1">
+            <div className="flex items-center gap-2 mb-3">
+              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-ipl-gold to-yellow-600 flex items-center justify-center">
+                <Trophy className="w-3.5 h-3.5 text-black" />
+              </div>
+              <span className="font-display text-xl text-gradient-gold">IPL UNIVERSE</span>
+            </div>
+            <p className="text-xs text-gray-500 leading-relaxed">
+              A fan-made IPL analytics hub. Not affiliated with BCCI or IPL.
+              Data sourced from CricketData.org.
+            </p>
+          </div>
+
+          {/* Explore */}
+          <div>
+            <h4 className="font-heading font-semibold text-sm text-gray-300 mb-3 uppercase tracking-wider">
+              Explore
+            </h4>
+            <ul className="space-y-2">
+              {[
+                ["Points Table", "/standings"],
+                ["Schedule", "/schedule"],
+                ["Players", "/players"],
+                ["Teams", "/teams"],
+              ].map(([label, href]) => (
+                <li key={href}>
+                  <Link href={href} className="text-sm text-gray-500 hover:text-ipl-gold transition-colors">
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Tools */}
+          <div>
+            <h4 className="font-heading font-semibold text-sm text-gray-300 mb-3 uppercase tracking-wider">
+              Tools
+            </h4>
+            <ul className="space-y-2">
+              {[
+                ["Venues Map", "/venues"],
+                ["NRR Calculator", "/nrr-calculator"],
+                ["Head-to-Head", "/head-to-head"],
+                ["Hall of Fame", "/hall-of-fame"],
+              ].map(([label, href]) => (
+                <li key={href}>
+                  <Link href={href} className="text-sm text-gray-500 hover:text-ipl-gold transition-colors">
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Credits */}
+          <div>
+            <h4 className="font-heading font-semibold text-sm text-gray-300 mb-3 uppercase tracking-wider">
+              Built With
+            </h4>
+            <ul className="space-y-2 text-sm text-gray-500">
+              <li>Next.js 15</li>
+              <li>Tailwind CSS</li>
+              <li>Framer Motion</li>
+              <li>CricketData.org API</li>
+              <li>Leaflet.js</li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="mt-8 pt-6 border-t border-ipl-dark-border flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p className="text-xs text-gray-600">
+            © 2025 IPL Universe. Built with ❤️ for cricket fans.
+          </p>
+          <div className="flex items-center gap-4">
+            <a
+              href="https://github.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-gray-500 hover:text-white transition-colors"
+            >
+              <Github className="w-4 h-4" />
+            </a>
+            <a
+              href="https://twitter.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-gray-500 hover:text-ipl-gold transition-colors"
+            >
+              <Twitter className="w-4 h-4" />
+            </a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+================
+File: src/components/Navbar.tsx
+================
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { Menu, X, Trophy, Zap } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const NAV_LINKS = [
+  { href: "/", label: "Home" },
+  { href: "/standings", label: "Points Table" },
+  { href: "/schedule", label: "Schedule" },
+  { href: "/players", label: "Players" },
+  { href: "/teams", label: "Teams" },
+  { href: "/venues", label: "Venues Map" },
+  { href: "/nrr-calculator", label: "NRR Calculator" },
+  { href: "/head-to-head", label: "Head-to-Head" },
+  { href: "/auction", label: "Auction" },
+  { href: "/hall-of-fame", label: "Hall of Fame" },
+];
+
+export function Navbar() {
+  const pathname = usePathname();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  return (
+    <nav className="sticky top-0 z-50 bg-ipl-dark/90 backdrop-blur-md border-b border-ipl-dark-border">
+      <div className="max-w-7xl mx-auto px-4">
+        <div className="flex items-center justify-between h-16">
+          {/* Logo */}
+          <Link href="/" className="flex items-center gap-2 shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-ipl-gold to-yellow-600 flex items-center justify-center">
+              <Trophy className="w-4 h-4 text-black" />
+            </div>
+            <span className="font-display text-2xl text-gradient-gold tracking-wide">
+              IPL UNIVERSE
+            </span>
+          </Link>
+
+          {/* Desktop Nav */}
+          <div className="hidden lg:flex items-center gap-1">
+            {NAV_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={cn(
+                  "px-3 py-1.5 rounded-lg text-sm font-heading font-medium transition-all",
+                  pathname === link.href
+                    ? "bg-ipl-gold/20 text-ipl-gold border border-ipl-gold/30"
+                    : "text-gray-400 hover:text-white hover:bg-white/5"
+                )}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </div>
+
+          {/* Live Badge + Mobile Toggle */}
+          <div className="flex items-center gap-3">
+            <Link
+              href="/schedule"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/20 border border-red-500/30 text-red-400 text-xs font-heading font-semibold"
+            >
+              <Zap className="w-3 h-3 animate-pulse" />
+              LIVE
+            </Link>
+            <button
+              className="lg:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/5"
+              onClick={() => setMobileOpen(!mobileOpen)}
+            >
+              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile Menu */}
+      {mobileOpen && (
+        <div className="lg:hidden border-t border-ipl-dark-border bg-ipl-dark-card">
+          <div className="px-4 py-3 grid grid-cols-2 gap-2">
+            {NAV_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={() => setMobileOpen(false)}
+                className={cn(
+                  "px-3 py-2 rounded-lg text-sm font-heading font-medium transition-all",
+                  pathname === link.href
+                    ? "bg-ipl-gold/20 text-ipl-gold"
+                    : "text-gray-400 hover:text-white hover:bg-white/5"
+                )}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </nav>
+  );
+}
+
+================
+File: src/data/historical.ts
+================
+import type { HistoricalSeason } from "@/types";
+
+export const IPL_HISTORY: HistoricalSeason[] = [
+  { year: 2008, winner: "Rajasthan Royals", runnerUp: "Chennai Super Kings", finalScore: "RR won by 3 wickets", finalVenue: "DY Patil Stadium, Navi Mumbai", orangeCap: "Shaun Marsh", purpleCap: "Sohail Tanvir", mvp: "Shane Watson", totalMatches: 58, totalSixes: 412, totalFours: 1074 },
+  { year: 2009, winner: "Deccan Chargers", runnerUp: "Royal Challengers Bengaluru", finalScore: "DC won by 6 runs", finalVenue: "Wanderers Stadium, Johannesburg", orangeCap: "Matthew Hayden", purpleCap: "RP Singh", mvp: "Adam Gilchrist", totalMatches: 57, totalSixes: 398, totalFours: 1031 },
+  { year: 2010, winner: "Chennai Super Kings", runnerUp: "Mumbai Indians", finalScore: "CSK won by 22 runs", finalVenue: "DY Patil Stadium", orangeCap: "Sachin Tendulkar", purpleCap: "Pragyan Ojha", mvp: "Suresh Raina", totalMatches: 60, totalSixes: 421, totalFours: 1102 },
+  { year: 2011, winner: "Chennai Super Kings", runnerUp: "Royal Challengers Bengaluru", finalScore: "CSK won by 58 runs", finalVenue: "MA Chidambaram Stadium", orangeCap: "Chris Gayle", purpleCap: "Lasith Malinga", mvp: "Murali Vijay", totalMatches: 73, totalSixes: 498, totalFours: 1241 },
+  { year: 2012, winner: "Kolkata Knight Riders", runnerUp: "Chennai Super Kings", finalScore: "KKR won by 5 wickets", finalVenue: "MA Chidambaram Stadium", orangeCap: "Chris Gayle", purpleCap: "Morne Morkel", mvp: "Sunil Narine", totalMatches: 76, totalSixes: 512, totalFours: 1278 },
+  { year: 2013, winner: "Mumbai Indians", runnerUp: "Chennai Super Kings", finalScore: "MI won by 23 runs", finalVenue: "Eden Gardens", orangeCap: "Michael Hussey", purpleCap: "Dwayne Bravo", mvp: "Kieron Pollard", totalMatches: 76, totalSixes: 502, totalFours: 1253 },
+  { year: 2014, winner: "Kolkata Knight Riders", runnerUp: "Kings XI Punjab", finalScore: "KKR won by 3 wickets", finalVenue: "M. Chinnaswamy Stadium", orangeCap: "Robin Uthappa", purpleCap: "Mohit Sharma", mvp: "Robin Uthappa", totalMatches: 60, totalSixes: 478, totalFours: 1198 },
+  { year: 2015, winner: "Mumbai Indians", runnerUp: "Chennai Super Kings", finalScore: "MI won by 41 runs", finalVenue: "Eden Gardens", orangeCap: "David Warner", purpleCap: "Dwayne Bravo", mvp: "Rohit Sharma", totalMatches: 59, totalSixes: 487, totalFours: 1212 },
+  { year: 2016, winner: "Sunrisers Hyderabad", runnerUp: "Royal Challengers Bengaluru", finalScore: "SRH won by 8 runs", finalVenue: "Chinnaswamy Stadium", orangeCap: "Virat Kohli", purpleCap: "Bhuvneshwar Kumar", mvp: "Virat Kohli", totalMatches: 60, totalSixes: 494, totalFours: 1234 },
+  { year: 2017, winner: "Mumbai Indians", runnerUp: "Rising Pune Supergiant", finalScore: "MI won by 1 run", finalVenue: "Rajiv Gandhi Intl. Stadium", orangeCap: "David Warner", purpleCap: "Bhuvneshwar Kumar", mvp: "Rohit Sharma", totalMatches: 59, totalSixes: 501, totalFours: 1223 },
+  { year: 2018, winner: "Chennai Super Kings", runnerUp: "Sunrisers Hyderabad", finalScore: "CSK won by 8 wickets", finalVenue: "Wankhede Stadium", orangeCap: "Kane Williamson", purpleCap: "Andrew Tye", mvp: "Shane Watson", totalMatches: 60, totalSixes: 518, totalFours: 1267 },
+  { year: 2019, winner: "Mumbai Indians", runnerUp: "Chennai Super Kings", finalScore: "MI won by 1 run", finalVenue: "Rajiv Gandhi Intl. Stadium", orangeCap: "David Warner", purpleCap: "Imran Tahir", mvp: "Jasprit Bumrah", totalMatches: 60, totalSixes: 527, totalFours: 1289 },
+  { year: 2020, winner: "Mumbai Indians", runnerUp: "Delhi Capitals", finalScore: "MI won by 5 wickets", finalVenue: "Dubai Intl. Cricket Stadium", orangeCap: "KL Rahul", purpleCap: "Kagiso Rabada", mvp: "Trent Boult", totalMatches: 60, totalSixes: 493, totalFours: 1214 },
+  { year: 2021, winner: "Chennai Super Kings", runnerUp: "Kolkata Knight Riders", finalScore: "CSK won by 27 runs", finalVenue: "Dubai Intl. Cricket Stadium", orangeCap: "Ruturaj Gaikwad", purpleCap: "Harshal Patel", mvp: "Faf du Plessis", totalMatches: 60, totalSixes: 512, totalFours: 1256 },
+  { year: 2022, winner: "Gujarat Titans", runnerUp: "Rajasthan Royals", finalScore: "GT won by 7 wickets", finalVenue: "Narendra Modi Stadium", orangeCap: "Jos Buttler", purpleCap: "Yuzvendra Chahal", mvp: "Hardik Pandya", totalMatches: 74, totalSixes: 623, totalFours: 1498 },
+  { year: 2023, winner: "Chennai Super Kings", runnerUp: "Gujarat Titans", finalScore: "CSK won by 5 wickets", finalVenue: "Narendra Modi Stadium", orangeCap: "Shubman Gill", purpleCap: "Mohammed Shami", mvp: "Ravindra Jadeja", totalMatches: 74, totalSixes: 645, totalFours: 1534 },
+  { year: 2024, winner: "Kolkata Knight Riders", runnerUp: "Sunrisers Hyderabad", finalScore: "KKR won by 8 wickets", finalVenue: "MA Chidambaram Stadium", orangeCap: "Virat Kohli", purpleCap: "Harshal Patel", mvp: "Sunil Narine", totalMatches: 74, totalSixes: 698, totalFours: 1601 },
+  { year: 2025, winner: "Royal Challengers Bengaluru", runnerUp: "Punjab Kings", finalScore: "RCB won by 6 runs", finalVenue: "Narendra Modi Stadium", orangeCap: "Virat Kohli", purpleCap: "Jasprit Bumrah", mvp: "Virat Kohli", totalMatches: 74, totalSixes: 712, totalFours: 1645 },
+];
+
+export const getChampionsByTeam = () => {
+  const map: Record<string, number[]> = {};
+  IPL_HISTORY.forEach((s) => {
+    if (!map[s.winner]) map[s.winner] = [];
+    map[s.winner].push(s.year);
+  });
+  return map;
+};
+
+export const getMostTitles = () => {
+  const map = getChampionsByTeam();
+  return Object.entries(map)
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(([team, years]) => ({ team, count: years.length, years }));
+};
+
+================
+File: src/data/teams.ts
+================
+import type { IPLTeam } from "@/types";
+
+export const IPL_TEAMS: IPLTeam[] = [
+  {
+    id: "mi",
+    name: "Mumbai Indians",
+    shortName: "MI",
+    city: "Mumbai",
+    colorKey: "mi",
+    primaryColor: "#004BA0",
+    secondaryColor: "#D4AF37",
+    logo: "/images/teams/mi.png",
+    homeGround: "Wankhede Stadium",
+    titlesWon: [2013, 2015, 2017, 2019, 2020],
+    captain: "Hardik Pandya",
+    coach: "Mark Boucher",
+    founded: 2008,
+  },
+  {
+    id: "csk",
+    name: "Chennai Super Kings",
+    shortName: "CSK",
+    city: "Chennai",
+    colorKey: "csk",
+    primaryColor: "#FFCB05",
+    secondaryColor: "#1D3461",
+    logo: "/images/teams/csk.png",
+    homeGround: "MA Chidambaram Stadium",
+    titlesWon: [2010, 2011, 2018, 2021, 2023],
+    captain: "Ruturaj Gaikwad",
+    coach: "Stephen Fleming",
+    founded: 2008,
+  },
+  {
+    id: "rcb",
+    name: "Royal Challengers Bengaluru",
+    shortName: "RCB",
+    city: "Bengaluru",
+    colorKey: "rcb",
+    primaryColor: "#D4211C",
+    secondaryColor: "#1A1A1A",
+    logo: "/images/teams/rcb.png",
+    homeGround: "M. Chinnaswamy Stadium",
+    titlesWon: [2025],
+    captain: "Rajat Patidar",
+    coach: "Andy Flower",
+    founded: 2008,
+  },
+  {
+    id: "kkr",
+    name: "Kolkata Knight Riders",
+    shortName: "KKR",
+    city: "Kolkata",
+    colorKey: "kkr",
+    primaryColor: "#2E0854",
+    secondaryColor: "#B8860B",
+    logo: "/images/teams/kkr.png",
+    homeGround: "Eden Gardens",
+    titlesWon: [2012, 2014, 2024],
+    captain: "Ajinkya Rahane",
+    coach: "Chandrakant Pandit",
+    founded: 2008,
+  },
+  {
+    id: "srh",
+    name: "Sunrisers Hyderabad",
+    shortName: "SRH",
+    city: "Hyderabad",
+    colorKey: "srh",
+    primaryColor: "#FF822A",
+    secondaryColor: "#1A1A1A",
+    logo: "/images/teams/srh.png",
+    homeGround: "Rajiv Gandhi Intl. Cricket Stadium",
+    titlesWon: [2016, 2022],
+    captain: "Pat Cummins",
+    coach: "Daniel Vettori",
+    founded: 2013,
+  },
+  {
+    id: "dc",
+    name: "Delhi Capitals",
+    shortName: "DC",
+    city: "Delhi",
+    colorKey: "dc",
+    primaryColor: "#0078BC",
+    secondaryColor: "#EF1C25",
+    logo: "/images/teams/dc.png",
+    homeGround: "Arun Jaitley Stadium",
+    titlesWon: [],
+    captain: "Axar Patel",
+    coach: "Hemang Badani",
+    founded: 2008,
+  },
+  {
+    id: "rr",
+    name: "Rajasthan Royals",
+    shortName: "RR",
+    city: "Jaipur",
+    colorKey: "rr",
+    primaryColor: "#EA1A85",
+    secondaryColor: "#254AA5",
+    logo: "/images/teams/rr.png",
+    homeGround: "Sawai Mansingh Stadium",
+    titlesWon: [2008],
+    captain: "Sanju Samson",
+    coach: "Rahul Dravid",
+    founded: 2008,
+  },
+  {
+    id: "pbks",
+    name: "Punjab Kings",
+    shortName: "PBKS",
+    city: "Mohali",
+    colorKey: "pbks",
+    primaryColor: "#AA4545",
+    secondaryColor: "#DCDDDF",
+    logo: "/images/teams/pbks.png",
+    homeGround: "Punjab Cricket Association IS Bindra Stadium",
+    titlesWon: [],
+    captain: "Shreyas Iyer",
+    coach: "Ricky Ponting",
+    founded: 2008,
+  },
+  {
+    id: "lsg",
+    name: "Lucknow Super Giants",
+    shortName: "LSG",
+    city: "Lucknow",
+    colorKey: "lsg",
+    primaryColor: "#A0C4E2",
+    secondaryColor: "#00539C",
+    logo: "/images/teams/lsg.png",
+    homeGround: "BRSABV Ekana Cricket Stadium",
+    titlesWon: [],
+    captain: "Rishabh Pant",
+    coach: "Justin Langer",
+    founded: 2022,
+  },
+  {
+    id: "gt",
+    name: "Gujarat Titans",
+    shortName: "GT",
+    city: "Ahmedabad",
+    colorKey: "gt",
+    primaryColor: "#1C1C1C",
+    secondaryColor: "#D4AF37",
+    logo: "/images/teams/gt.png",
+    homeGround: "Narendra Modi Stadium",
+    titlesWon: [2022, 2023],
+    captain: "Shubman Gill",
+    coach: "Ashish Nehra",
+    founded: 2022,
+  },
+];
+
+export const getTeamById = (id: string) =>
+  IPL_TEAMS.find((t) => t.id === id.toLowerCase());
+
+export const getTeamByShortName = (shortName: string) =>
+  IPL_TEAMS.find((t) => t.shortName.toLowerCase() === shortName.toLowerCase());
+
+================
+File: src/data/venues.ts
+================
+import type { Venue } from "@/types";
+
+export const IPL_VENUES: Venue[] = [
+  {
+    id: "wankhede",
+    name: "Wankhede Stadium",
+    shortName: "Wankhede",
+    city: "Mumbai",
+    state: "Maharashtra",
+    capacity: 33108,
+    latitude: 18.9389,
+    longitude: 72.8258,
+    homeTeam: "mi",
+    established: 1974,
+    stats: {
+      totalMatches: 112,
+      avgFirstInningsScore: 172,
+      avgSecondInningsScore: 155,
+      highestScore: 235,
+      lowestScore: 67,
+      battingFirst: 58,
+      fieldingFirst: 54,
+      teamWins: { mi: 34, csk: 12, rcb: 9, kkr: 8 },
+    },
+  },
+  {
+    id: "chinnaswamy",
+    name: "M. Chinnaswamy Stadium",
+    shortName: "Chinnaswamy",
+    city: "Bengaluru",
+    state: "Karnataka",
+    capacity: 35000,
+    latitude: 12.9793,
+    longitude: 77.5996,
+    homeTeam: "rcb",
+    established: 1969,
+    stats: {
+      totalMatches: 98,
+      avgFirstInningsScore: 185,
+      avgSecondInningsScore: 168,
+      highestScore: 263,
+      lowestScore: 49,
+      battingFirst: 46,
+      fieldingFirst: 52,
+      teamWins: { rcb: 28, mi: 10, csk: 12, srh: 7 },
+    },
+  },
+  {
+    id: "chepauk",
+    name: "MA Chidambaram Stadium",
+    shortName: "Chepauk",
+    city: "Chennai",
+    state: "Tamil Nadu",
+    capacity: 38000,
+    latitude: 13.0629,
+    longitude: 80.2793,
+    homeTeam: "csk",
+    established: 1916,
+    stats: {
+      totalMatches: 107,
+      avgFirstInningsScore: 165,
+      avgSecondInningsScore: 149,
+      highestScore: 246,
+      lowestScore: 58,
+      battingFirst: 62,
+      fieldingFirst: 45,
+      teamWins: { csk: 41, mi: 8, rcb: 7, srh: 6 },
+    },
+  },
+  {
+    id: "eden-gardens",
+    name: "Eden Gardens",
+    shortName: "Eden Gardens",
+    city: "Kolkata",
+    state: "West Bengal",
+    capacity: 66349,
+    latitude: 22.5645,
+    longitude: 88.3433,
+    homeTeam: "kkr",
+    established: 1864,
+    stats: {
+      totalMatches: 104,
+      avgFirstInningsScore: 169,
+      avgSecondInningsScore: 154,
+      highestScore: 232,
+      lowestScore: 61,
+      battingFirst: 52,
+      fieldingFirst: 52,
+      teamWins: { kkr: 36, mi: 9, csk: 8, rcb: 7 },
+    },
+  },
+  {
+    id: "rajiv-gandhi",
+    name: "Rajiv Gandhi Intl. Cricket Stadium",
+    shortName: "RGICS Hyderabad",
+    city: "Hyderabad",
+    state: "Telangana",
+    capacity: 55000,
+    latitude: 17.4059,
+    longitude: 78.5533,
+    homeTeam: "srh",
+    established: 2003,
+    stats: {
+      totalMatches: 89,
+      avgFirstInningsScore: 174,
+      avgSecondInningsScore: 158,
+      highestScore: 277,
+      lowestScore: 96,
+      battingFirst: 44,
+      fieldingFirst: 45,
+      teamWins: { srh: 32, mi: 8, rcb: 6, csk: 7 },
+    },
+  },
+  {
+    id: "arun-jaitley",
+    name: "Arun Jaitley Stadium",
+    shortName: "Kotla",
+    city: "Delhi",
+    state: "Delhi",
+    capacity: 41842,
+    latitude: 28.6365,
+    longitude: 77.2334,
+    homeTeam: "dc",
+    established: 1883,
+    stats: {
+      totalMatches: 95,
+      avgFirstInningsScore: 167,
+      avgSecondInningsScore: 151,
+      highestScore: 231,
+      lowestScore: 66,
+      battingFirst: 50,
+      fieldingFirst: 45,
+      teamWins: { dc: 28, mi: 11, csk: 9, kkr: 8 },
+    },
+  },
+  {
+    id: "sawai-mansingh",
+    name: "Sawai Mansingh Stadium",
+    shortName: "SMS Stadium",
+    city: "Jaipur",
+    state: "Rajasthan",
+    capacity: 30000,
+    latitude: 26.8917,
+    longitude: 75.8017,
+    homeTeam: "rr",
+    established: 1969,
+    stats: {
+      totalMatches: 78,
+      avgFirstInningsScore: 171,
+      avgSecondInningsScore: 156,
+      highestScore: 226,
+      lowestScore: 58,
+      battingFirst: 38,
+      fieldingFirst: 40,
+      teamWins: { rr: 26, mi: 9, csk: 7, rcb: 6 },
+    },
+  },
+  {
+    id: "pca-mohali",
+    name: "Punjab Cricket Association IS Bindra Stadium",
+    shortName: "PCA Mohali",
+    city: "Mohali",
+    state: "Punjab",
+    capacity: 26950,
+    latitude: 30.6942,
+    longitude: 76.7176,
+    homeTeam: "pbks",
+    established: 1994,
+    stats: {
+      totalMatches: 72,
+      avgFirstInningsScore: 176,
+      avgSecondInningsScore: 160,
+      highestScore: 232,
+      lowestScore: 88,
+      battingFirst: 35,
+      fieldingFirst: 37,
+      teamWins: { pbks: 22, mi: 8, csk: 9, rcb: 7 },
+    },
+  },
+  {
+    id: "narendra-modi",
+    name: "Narendra Modi Stadium",
+    shortName: "NM Stadium",
+    city: "Ahmedabad",
+    state: "Gujarat",
+    capacity: 132000,
+    latitude: 23.0904,
+    longitude: 72.5964,
+    homeTeam: "gt",
+    established: 1982,
+    stats: {
+      totalMatches: 35,
+      avgFirstInningsScore: 178,
+      avgSecondInningsScore: 161,
+      highestScore: 233,
+      lowestScore: 97,
+      battingFirst: 18,
+      fieldingFirst: 17,
+      teamWins: { gt: 14, mi: 4, csk: 4, kkr: 3 },
+    },
+  },
+  {
+    id: "ekana",
+    name: "BRSABV Ekana Cricket Stadium",
+    shortName: "Ekana",
+    city: "Lucknow",
+    state: "Uttar Pradesh",
+    capacity: 50000,
+    latitude: 26.8467,
+    longitude: 80.9462,
+    homeTeam: "lsg",
+    established: 2017,
+    stats: {
+      totalMatches: 28,
+      avgFirstInningsScore: 172,
+      avgSecondInningsScore: 158,
+      highestScore: 218,
+      lowestScore: 104,
+      battingFirst: 14,
+      fieldingFirst: 14,
+      teamWins: { lsg: 12, mi: 3, csk: 3, rcb: 2 },
+    },
+  },
+];
+
+export const getVenueById = (id: string) =>
+  IPL_VENUES.find((v) => v.id === id);
+
+export const getVenuesByTeam = (teamId: string) =>
+  IPL_VENUES.filter((v) => v.homeTeam === teamId);
+
+================
+File: src/lib/cricketdata.ts
+================
+import type { CricketDataResponse, LiveScore } from "@/types";
+
+const BASE_URL = "https://api.cricapi.com/v1";
+const API_KEY = process.env.CRICKETDATA_API_KEY!;
+
+// ─── Generic Fetcher ─────────────────────────────────────────────────────────
+
+async function cricketFetch<T>(
+  endpoint: string,
+  params: Record<string, string> = {}
+): Promise<T> {
+  const url = new URL(`${BASE_URL}/${endpoint}`);
+  url.searchParams.set("apikey", API_KEY);
+  Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+
+  const res = await fetch(url.toString(), {
+    next: { revalidate: 60 }, // ISR: revalidate every 60s
+  });
+
+  if (!res.ok) {
+    throw new Error(`CricketData API error: ${res.status} ${res.statusText}`);
+  }
+
+  const json: CricketDataResponse<T> = await res.json();
+
+  if (json.status !== "success") {
+    throw new Error(`CricketData API returned error status`);
+  }
+
+  return json.data;
+}
+
+// ─── Series / IPL ─────────────────────────────────────────────────────────────
+
+export async function getIPLSeries() {
+  return cricketFetch<any[]>("series", { search: "Indian Premier League 2025" });
+}
+
+export async function getSeriesMatches(seriesId: string) {
+  return cricketFetch<any[]>("series_info", { id: seriesId });
+}
+
+// ─── Matches ─────────────────────────────────────────────────────────────────
+
+export async function getLiveMatches(): Promise<LiveScore[]> {
+  return cricketFetch<LiveScore[]>("currentMatches", { offset: "0" });
+}
+
+export async function getMatchInfo(matchId: string) {
+  return cricketFetch<any>("match_info", { id: matchId });
+}
+
+export async function getMatchScorecard(matchId: string) {
+  return cricketFetch<any>("match_scorecard", { id: matchId });
+}
+
+// ─── Players ─────────────────────────────────────────────────────────────────
+
+export async function searchPlayer(name: string) {
+  return cricketFetch<any[]>("players", { search: name, offset: "0" });
+}
+
+export async function getPlayerInfo(playerId: string) {
+  return cricketFetch<any>("players_info", { id: playerId });
+}
+
+// ─── Standings ────────────────────────────────────────────────────────────────
+
+export async function getSeriesPoints(seriesId: string) {
+  return cricketFetch<any>("series_points", { id: seriesId });
+}
+
+// ─── NRR Calculation Utility ─────────────────────────────────────────────────
+
+export function calculateNRR(
+  runsScored: number,
+  oversFaced: number,
+  runsConceded: number,
+  oversBowled: number
+): number {
+  if (oversFaced === 0 || oversBowled === 0) return 0;
+  const runRateFor = runsScored / oversFaced;
+  const runRateAgainst = runsConceded / oversBowled;
+  return parseFloat((runRateFor - runRateAgainst).toFixed(3));
+}
+
+export function calculateNewNRR(
+  currentRunsScored: number,
+  currentOversFaced: number,
+  currentRunsConceded: number,
+  currentOversBowled: number,
+  newRunsScored: number,
+  newOversFaced: number,
+  newRunsConceded: number,
+  newOversBowled: number
+): number {
+  return calculateNRR(
+    currentRunsScored + newRunsScored,
+    currentOversFaced + newOversFaced,
+    currentRunsConceded + newRunsConceded,
+    currentOversBowled + newOversBowled
+  );
+}
+
+// ─── What-If NRR Scenarios ────────────────────────────────────────────────────
+
+export function calculateRequiredMarginToImproveNRR(
+  currentRunsFor: number,
+  currentOversFor: number,
+  currentRunsAgainst: number,
+  currentOversAgainst: number,
+  targetNRR: number,
+  matchOvers: number = 20
+): {
+  batting: { runs: number; nrr: number };
+  bowling: { maxRunsConcede: number; nrr: number };
+} {
+  // If batting first — what runs needed to achieve target NRR?
+  let bestBattingRuns = 0;
+  let bestBattingNRR = -99;
+
+  for (let runs = 50; runs <= 300; runs += 1) {
+    const nrr = calculateNewNRR(
+      currentRunsFor, currentOversFor,
+      currentRunsAgainst, currentOversAgainst,
+      runs, matchOvers, 100, matchOvers // assuming opponent scores 100
+    );
+    if (nrr >= targetNRR && bestBattingNRR < nrr) {
+      bestBattingRuns = runs;
+      bestBattingNRR = nrr;
+    }
+  }
+
+  // If bowling — what max runs can be conceded?
+  let maxRunsConcede = 0;
+  let bowlingNRR = -99;
+
+  for (let oppRuns = 50; oppRuns <= 250; oppRuns += 1) {
+    const nrr = calculateNewNRR(
+      currentRunsFor, currentOversFor,
+      currentRunsAgainst, currentOversAgainst,
+      150, matchOvers, // assuming team scores 150
+      oppRuns, matchOvers
+    );
+    if (nrr >= targetNRR) {
+      maxRunsConcede = oppRuns;
+      bowlingNRR = nrr;
+      break;
+    }
+  }
+
+  return {
+    batting: { runs: bestBattingRuns, nrr: bestBattingNRR },
+    bowling: { maxRunsConcede, nrr: bowlingNRR },
+  };
+}
+
+================
+File: src/lib/utils.ts
+================
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+// Combines Tailwind classes safely
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+// Formatting for NRR
+export function formatNRR(nrr: number): string {
+  return (nrr >= 0 ? "+" : "") + nrr.toFixed(3);
+}
+
+// Colors for NRR values
+export function nrrColor(nrr: number): string {
+  if (nrr > 0.5) return "text-emerald-400";
+  if (nrr > 0) return "text-emerald-500/80";
+  if (nrr < -0.5) return "text-rose-500";
+  return "text-rose-400";
+}
+
+// Colors for Team Status
+export function getQualificationColor(status: string) {
+  switch (status) {
+    case "qualified": return "bg-emerald-500/10 text-emerald-400 border-emerald-500/20";
+    case "eliminated": return "bg-rose-500/10 text-rose-400 border-rose-500/20";
+    case "in-contention": return "bg-amber-500/10 text-amber-400 border-amber-500/20";
+    default: return "bg-gray-500/10 text-gray-400 border-gray-500/20";
+  }
+}
+
+// Colors for Form (W, L, N)
+export function getFormColor(result: string) {
+  switch (result) {
+    case "W": return "bg-emerald-500 text-white";
+    case "L": return "bg-rose-500 text-white";
+    case "N": 
+    case "NR": return "bg-gray-500 text-white";
+    default: return "bg-gray-700 text-white";
+  }
+}
+
+================
+File: src/types/index.ts
+================
+// ─── Team Types ───────────────────────────────────────────────────────────────
+
+export interface IPLTeam {
+  id: string;
+  name: string;
+  shortName: string;
+  city: string;
+  colorKey: keyof typeof TEAM_COLORS;
+  primaryColor: string;
+  secondaryColor: string;
+  logo: string;
+  homeGround: string;
+  titlesWon: number[];
+  captain: string;
+  coach: string;
+  founded: number;
+}
+
+export const TEAM_COLORS = {
+  mi: { primary: "#004BA0", secondary: "#D4AF37" },
+  csk: { primary: "#FFCB05", secondary: "#1D3461" },
+  rcb: { primary: "#D4211C", secondary: "#1A1A1A" },
+  kkr: { primary: "#2E0854", secondary: "#B8860B" },
+  srh: { primary: "#FF822A", secondary: "#1A1A1A" },
+  dc: { primary: "#0078BC", secondary: "#EF1C25" },
+  rr: { primary: "#EA1A85", secondary: "#254AA5" },
+  pbks: { primary: "#AA4545", secondary: "#DCDDDF" },
+  lsg: { primary: "#A0C4E2", secondary: "#00539C" },
+  gt: { primary: "#1C1C1C", secondary: "#D4AF37" },
+} as const;
+
+// ─── Standings Types ───────────────────────────────────────────────────────────
+
+export interface StandingsRow {
+  rank: number;
+  team: IPLTeam;
+  played: number;
+  won: number;
+  lost: number;
+  noResult: number;
+  points: number;
+  nrr: number;
+  form: MatchResult[];
+  runsScored: number;
+  oversFaced: number;
+  runsConceded: number;
+  oversBowled: number;
+  qualificationStatus: "qualified" | "in-contention" | "eliminated" | "unknown";
+}
+
+export type MatchResult = "W" | "L" | "N" | "NR";
+
+// ─── Match Types ──────────────────────────────────────────────────────────────
+
+export interface Match {
+  id: string;
+  date: string;
+  team1: IPLTeam;
+  team2: IPLTeam;
+  venue: Venue;
+  result?: MatchSummary;
+  status: "upcoming" | "live" | "completed";
+  matchNumber: number;
+  season: number;
+}
+
+export interface MatchSummary {
+  winner: string;
+  margin: string;
+  marginType: "runs" | "wickets";
+  team1Score: InningsScore;
+  team2Score: InningsScore;
+  playerOfMatch: string;
+}
+
+export interface InningsScore {
+  runs: number;
+  wickets: number;
+  overs: number;
+}
+
+// ─── Player Types ─────────────────────────────────────────────────────────────
+
+export interface Player {
+  id: string;
+  name: string;
+  shortName: string;
+  team: string;
+  role: "Batsman" | "Bowler" | "All-Rounder" | "Wicket-Keeper";
+  nationality: string;
+  age: number;
+  image: string;
+  battingStats: BattingStats;
+  bowlingStats: BowlingStats;
+  isCapped: boolean;
+  auctionPrice?: number;
+  jerseyNumber?: number;
+}
+
+export interface BattingStats {
+  matches: number;
+  innings: number;
+  runs: number;
+  highScore: number;
+  average: number;
+  strikeRate: number;
+  fifties: number;
+  hundreds: number;
+  fours: number;
+  sixes: number;
+  notOuts: number;
+}
+
+export interface BowlingStats {
+  matches: number;
+  innings: number;
+  wickets: number;
+  economy: number;
+  average: number;
+  strikeRate: number;
+  bestBowling: string;
+  fourWickets: number;
+  fiveWickets: number;
+  maidens: number;
+}
+
+// ─── Venue Types ──────────────────────────────────────────────────────────────
+
+export interface Venue {
+  id: string;
+  name: string;
+  shortName: string;
+  city: string;
+  state: string;
+  capacity: number;
+  latitude: number;
+  longitude: number;
+  homeTeam: string;
+  established: number;
+  image?: string;
+  stats: VenueStats;
+}
+
+export interface VenueStats {
+  totalMatches: number;
+  avgFirstInningsScore: number;
+  avgSecondInningsScore: number;
+  highestScore: number;
+  lowestScore: number;
+  battingFirst: number;
+  fieldingFirst: number;
+  teamWins: Record<string, number>;
+}
+
+// ─── NRR Calculator Types ─────────────────────────────────────────────────────
+
+export interface NRRScenario {
+  teamId: string;
+  currentNRR: number;
+  currentPoints: number;
+  gamesLeft: number;
+  requiredNRR?: number;
+  scenarios: QualificationScenario[];
+}
+
+export interface QualificationScenario {
+  description: string;
+  isQualified: boolean;
+  requiredOutcome: string;
+  probability: "high" | "medium" | "low";
+}
+
+export interface NRRCalculatorInput {
+  teamId: string;
+  runsScored: number;
+  oversFaced: number;
+  runsConceded: number;
+  oversBowled: number;
+  matchRunsScored: number;
+  matchOvers: number;
+  matchRunsConceded: number;
+  matchOversBowled: number;
+}
+
+// ─── API Response Types ───────────────────────────────────────────────────────
+
+export interface CricketDataResponse<T> {
+  apikey: string;
+  data: T;
+  status: string;
+  info: {
+    hitsToday: number;
+    hitsUsed: number;
+    hitsLimit: number;
+    credits: number;
+    server: number;
+    offsetRows: number;
+    totalRows: number;
+    queryTime: number;
+    s: number;
+    cache: number;
+  };
+}
+
+export interface LiveScore {
+  id: string;
+  name: string;
+  matchType: string;
+  status: string;
+  venue: string;
+  date: string;
+  dateTimeGMT: string;
+  teams: string[];
+  teamInfo: TeamInfo[];
+  score: Score[];
+  series_id: string;
+  fantasyEnabled: boolean;
+  bbbEnabled: boolean;
+  hasSquad: boolean;
+  matchStarted: boolean;
+  matchEnded: boolean;
+}
+
+export interface TeamInfo {
+  name: string;
+  shortname: string;
+  img: string;
+}
+
+export interface Score {
+  r: number;
+  w: number;
+  o: number;
+  inning: string;
+}
+
+// ─── Historical Data Types ────────────────────────────────────────────────────
+
+export interface HistoricalSeason {
+  year: number;
+  winner: string;
+  runnerUp: string;
+  finalScore: string;
+  finalVenue: string;
+  orangeCap: string;
+  purpleCap: string;
+  mvp: string;
+  totalMatches: number;
+  totalSixes: number;
+  totalFours: number;
+}
+
+================
+File: next-env.d.ts
+================
+/// <reference types="next" />
+/// <reference types="next/image-types/global" />
+
+// NOTE: This file should not be edited
+// see https://nextjs.org/docs/app/building-your-application/configuring/typescript for more information.
+
+================
+File: package.json
+================
+{
+  "name": "ipl-universe",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "next": "15.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "framer-motion": "^11.3.0",
+    "recharts": "^2.12.7",
+    "d3": "^7.9.0",
+    "leaflet": "^1.9.4",
+    "react-leaflet": "^4.2.1",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^2.5.2",
+    "lucide-react": "^0.441.0",
+    "zustand": "^5.0.0",
+    "swr": "^2.2.5",
+    "date-fns": "^4.1.0",
+    "@radix-ui/react-tooltip": "^1.1.2",
+    "@radix-ui/react-dialog": "^1.1.1",
+    "@radix-ui/react-select": "^2.1.1",
+    "@radix-ui/react-tabs": "^1.1.0",
+    "react-countup": "^6.5.3"
+  },
+  "devDependencies": {
+    "typescript": "^5",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/d3": "^7.4.3",
+    "@types/leaflet": "^1.9.12",
+    "tailwindcss": "^3.4.1",
+    "postcss": "^8",
+    "autoprefixer": "^10.0.1",
+    "eslint": "^8",
+    "eslint-config-next": "15.0.0"
+  }
+}
+
+================
+File: postcss.config.mjs
+================
+export default {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+};
+
+================
+File: README.md
+================
+# 🏏 IPL Universe
+
+A full-stack IPL cricket analytics hub built with **Next.js 15**, **Tailwind CSS**, **Framer Motion**, **Recharts**, and the **CricketData.org API**.
+
+> Live scores · Points table with NRR · Interactive India venue map · Player flip-cards · NRR Calculator · Head-to-Head · Hall of Fame (2008–2025)
+
+---
+
+## ✨ Features
+
+| Feature | Description |
+|---|---|
+| 📊 **Points Table** | Live standings with NRR bars, form streaks, and playoff qualification status |
+| 🗺️ **Venue Map** | Interactive Leaflet map of India — click any ground to see stats & match history |
+| 🃏 **Player Cards** | Flip-card design with batting/bowling stats, filterable by team/role/nationality |
+| ⚡ **NRR Calculator** | Simulate match outcomes, plan target NRR, view all qualification scenarios |
+| ⚔️ **Head-to-Head** | All-time record between any two teams with win charts and last 5 encounters |
+| 🏆 **Hall of Fame** | Every IPL season 2008→2025 with champions, caps, MVPs, and records |
+| 📅 **Schedule** | Full match schedule with live/upcoming/completed filters |
+| 🛡️ **Teams** | All 10 franchise cards with squad info, captain, and title history |
+
+---
+
+## 🚀 Getting Started
+
+### 1. Clone & Install
+
+```bash
+git clone https://github.com/YOUR_USERNAME/ipl-universe.git
+cd ipl-universe
+npm install
+```
+
+### 2. Set Up API Key
+
+```bash
+cp .env.local.example .env.local
+```
+
+Edit `.env.local`:
+```env
+CRICKETDATA_API_KEY=your_api_key_here
+IPL_SERIES_ID=your_ipl_series_id
+```
+
+**Get your free API key:** https://cricketdata.org/ (100 requests/day on free tier)
+
+**Find the IPL series ID:**
+```bash
+# After adding your API key, run this in your browser or Postman:
+# https://api.cricapi.com/v1/series?apikey=YOUR_KEY&search=Indian+Premier+League+2025
+# Copy the `id` field from the IPL 2025 result
+```
+
+### 3. Run Dev Server
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000)
+
+---
+
+## 🗂️ Project Structure
+
+```
+src/
+├── app/                    # Next.js App Router pages
+│   ├── page.tsx            # Home page
+│   ├── standings/          # Points table
+│   ├── players/            # Player cards with flip animation
+│   ├── venues/             # Interactive India map
+│   ├── teams/              # Team profiles
+│   ├── schedule/           # Match schedule
+│   ├── nrr-calculator/     # NRR simulator
+│   ├── head-to-head/       # Team comparison
+│   ├── hall-of-fame/       # Season history 2008-2025
+│   └── api/cricketdata/    # API proxy routes
+│       ├── standings/      # Series points table
+│       ├── live/           # Live match scores
+│       └── players/        # Player search
+├── components/
+│   ├── layout/             # Navbar, Footer
+│   └── venues/             # Leaflet map component
+├── data/
+│   ├── teams.ts            # All 10 IPL teams
+│   ├── venues.ts           # 10 IPL grounds with geodata
+│   └── historical.ts       # IPL history 2008-2025
+├── hooks/
+│   └── useCricketData.ts   # SWR hooks for live data
+├── lib/
+│   ├── cricketdata.ts      # CricketData.org API client + NRR math
+│   └── utils.ts            # cn(), formatNRR(), helpers
+└── types/
+    └── index.ts            # All TypeScript interfaces
+```
+
+---
+
+## 🧮 NRR Calculator
+
+The NRR Calculator lets fans:
+- Input match scores to see projected NRR change
+- Set a target NRR and get the exact runs needed
+- Explore all win-by-runs and win-by-wickets scenarios ranked by NRR impact
+
+**Formula:**
+```
+NRR = (Total Runs Scored / Total Overs Faced) − (Total Runs Conceded / Total Overs Bowled)
+```
+
+---
+
+## 🗺️ Venue Map Setup
+
+The map uses **Leaflet.js** with **OpenStreetMap** tiles (no API key needed). All 10 IPL venues are pre-loaded with:
+- GPS coordinates
+- Capacity, average scores
+- Bat-first vs field-first win statistics
+- Historical highest/lowest scores
+
+---
+
+## 📡 API Data Flow
+
+```
+CricketData.org API
+        ↓
+/api/cricketdata/* (Next.js Route Handlers — server-side, hides API key)
+        ↓
+useSWR hooks (client-side, auto-refresh every 30–60s)
+        ↓
+React components
+```
+
+Historical match data (2008–2024) uses the bundled TypeScript datasets — no API calls needed. Live 2025 data comes from CricketData.org.
+
+---
+
+## 🛠️ Tech Stack
+
+| Tool | Purpose |
+|---|---|
+| Next.js 15 | Framework (App Router, ISR, API Routes) |
+| TypeScript | Type safety |
+| Tailwind CSS | Styling |
+| Framer Motion | Animations |
+| Recharts | Data visualization |
+| Leaflet.js | Interactive maps |
+| SWR | Data fetching & caching |
+| Zustand | Global state |
+| CricketData.org | Live IPL data |
+
+---
+
+## 🚢 Deploy to Vercel
+
+```bash
+# Install Vercel CLI
+npm i -g vercel
+
+# Deploy
+vercel
+
+# Set environment variables in Vercel dashboard:
+# CRICKETDATA_API_KEY=...
+# IPL_SERIES_ID=...
+```
+
+---
+
+## 📝 License
+
+MIT — built with ❤️ for cricket fans. Not affiliated with BCCI or IPL.
+
+================
+File: tailwind.config.ts
+================
+import type { Config } from "tailwindcss";
+
+const config: Config = {
+  // Broaden this to ensure it catches everything in src
+  content: [
+    "./src/**/*.{js,ts,jsx,tsx,mdx}",
+  ],
+  theme: {
+    extend: {
+      colors: {
+        "ipl-gold": "#D4AF37",
+        "ipl-gold-light": "#E5C158",
+        "ipl-dark": "#050505",
+        "ipl-dark-card": "#13131A",
+        "ipl-dark-border": "#2A2A38",
+      },
+      fontFamily: {
+        display: ["var(--font-barlow)", "sans-serif"],
+        heading: ["var(--font-dm)", "sans-serif"],
+        mono: ["var(--font-mono)", "monospace"],
+      },
+      animation: {
+        "fade-up": "fadeUp 0.8s ease-out forwards",
+      },
+      keyframes: {
+        fadeUp: {
+          "0%": { opacity: "0", transform: "translateY(20px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
+      },
+    },
+  },
+  plugins: [],
+};
+export default config;
+
+================
+File: tsconfig.json
+================
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "target": "ES2017",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": false,
+    "noEmit": true,
+    "incremental": true,
+    "module": "esnext",
+    "esModuleInterop": true,
+    "moduleResolution": "node",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "preserve",
+    "plugins": [{ "name": "next" }]
+  },
+  "include": ["next-env.d.ts", ".next/types/**/*.ts", "**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules"]
+}
+
+
+
+================================================================
+End of Codebase
+================================================================
